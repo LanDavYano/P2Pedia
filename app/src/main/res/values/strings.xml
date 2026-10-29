@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">P2Pedia</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_route">Route</string>
+    <string name="nav_bookmarks">Bookmarks</string>
+    <string name="nav_profile">Profile</string>
 </resources>
