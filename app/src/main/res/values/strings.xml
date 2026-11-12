@@ -4,4 +4,11 @@
     <string name="nav_route">Route</string>
     <string name="nav_bookmarks">Bookmarks</string>
     <string name="nav_profile">Profile</string>
+    <string name="placeholder_text_1">Placeholder text 1</string>
+    <string name="placeholder_text_2">Placeholder text 2</string>
+    <string name="placeholder_text_3">Placeholder text 3</string>
+    <string name="placeholder_text_4">Placeholder text 4</string>
+    <string name="card_details">Details</string>
+    <string name="tab_terminals">Terminals</string>
+    <string name="tab_agencies">Agencies</string>
 </resources>
