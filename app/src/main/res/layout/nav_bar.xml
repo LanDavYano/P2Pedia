@@ -3,9 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/navBar"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:gravity="bottom"
-    android:orientation="vertical">
+    android:layout_height="wrap_content"
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical"
+    tools:layout_gravity="bottom">
 
     <!-- top border -->
     <View
@@ -56,7 +57,7 @@
 
         <!-- user profile button -->
         <ImageButton
-            android:id="@+id/btn_navProfule"
+            android:id="@+id/btn_navProfile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
