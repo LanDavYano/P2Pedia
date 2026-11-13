@@ -27,7 +27,7 @@
             android:textStyle="bold" />
     </FrameLayout>
 
-    <!-- terminal andd angecies screen  -->
+    <!-- Terminal and Agencies Screen Container -->
     <FrameLayout
         android:id="@+id/container2"
         android:layout_width="0dp"
@@ -38,11 +38,30 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- Terminals & Agencies View -->
         <include
             android:id="@+id/layoutTerminalsAgencies"
             layout="@layout/layout_terminals_agencies"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:visibility="visible" />
+
+        <!-- Route List View (Shown when tapping a terminal card) -->
+        <include
+            android:id="@+id/layoutRouteList"
+            layout="@layout/layout_route_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Route Map & Schedule Details View (Shown when tapping a route card) -->
+        <include
+            android:id="@+id/layoutRouteMapDetail"
+            layout="@layout/layout_route_map_detail"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
     </FrameLayout>
 
     <!-- Container 3 -->
