@@ -1,5 +1,6 @@
 package com.itismob.s02.mco2.lgroup3.p2pedia;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
@@ -28,9 +29,20 @@ public class MainActivity extends AppCompatActivity {
     private List<CardItem> terminalList;
     private List<CardItem> agencyList;
 
+    // Profile tab (container4)
+    private ProfileSection profileSection;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Only logged-in users can see the app; otherwise go to Log in
+        if (new UserManager(this).getLoggedInUser() == null) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -59,6 +71,18 @@ public class MainActivity extends AppCompatActivity {
 
         // Setup Terminals & Agencies RecyclerView and TabLayout in container2
         setupTerminalsAndAgenciesView();
+
+        // Setup the Profile tab in container4
+        profileSection = new ProfileSection(this, findViewById(R.id.layoutProfile));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Show the latest name / photo / discount after coming back from Edit profile or Discount
+        if (profileSection != null) {
+            profileSection.refresh();
+        }
     }
 
     private void setupTerminalsAndAgenciesView() {
