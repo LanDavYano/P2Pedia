@@ -16,4 +16,16 @@
     <string name="map_view_subtitle">(Route Highlighted Placeholder)</string>
     <string name="label_monday_friday">Monday - Friday</string>
     <string name="label_departure">Departure</string>
+    <string name="home_notifications_desc">Notifications</string>
+    <string name="home_from_label">From:</string>
+    <string name="home_from_hint">Origin terminal or city</string>
+    <string name="home_to_label">To:</string>
+    <string name="home_to_hint">Destination terminal or city</string>
+    <string name="home_swap_desc">Swap origin and destination</string>
+    <string name="home_announcement_title">Announcement from DOTr / LTFRB:</string>
+    <string name="home_announcement_body">All P2P bus operations follow regular weekday schedules today. Please ensure your Beep Card is loaded before boarding at One Ayala and PITX.</string>
+    <string name="home_close_announcement">Dismiss announcement</string>
+    <string name="home_saved_routes">Saved Routes</string>
+    <string name="home_top_terminals">Top Terminals</string>
+    <string name="home_search_button">Search Routes</string>
 </resources>

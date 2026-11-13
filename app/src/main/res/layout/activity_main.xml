@@ -18,13 +18,11 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/placeholder_text_1"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+        <include
+            android:id="@+id/layoutHome"
+            layout="@layout/layout_home"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
     <!-- Terminal and Agencies Screen Container -->

@@ -29,6 +29,9 @@ public class MainActivity extends AppCompatActivity {
 
     private ProfileSection profileSection;
 
+    private boolean openedRouteListFromHome = false;
+    private boolean openedMapDetailFromHome = false;
+
     private CardAdapter cardAdapter;
     private RouteAdapter routeAdapter;
     private List<CardItem> terminalList;
@@ -49,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
         super.onCreate(savedInstanceState);
 
         // Only logged-in users can see the app; otherwise go to Log in
@@ -80,12 +84,44 @@ public class MainActivity extends AppCompatActivity {
 
         // Set click listeners to switch between containers
         btnNavHome.setOnClickListener(v -> showContainer(1));
-        btnNavRoutes.setOnClickListener(v -> showContainer(2));
+        btnNavRoutes.setOnClickListener(v -> {
+            if (openedRouteListFromHome || openedMapDetailFromHome) {
+                openedRouteListFromHome = false;
+                openedMapDetailFromHome = false;
+                layoutRouteList.setVisibility(View.GONE);
+                layoutRouteMapDetail.setVisibility(View.GONE);
+                layoutTerminalsAgencies.setVisibility(View.VISIBLE);
+            }
+            showContainer(2);
+        });
         btnNavSaved.setOnClickListener(v -> showContainer(3));
         btnNavProfile.setOnClickListener(v -> showContainer(4));
 
         // Setup Terminals, Agencies, Route list, and Map/Schedule views
         setupTerminalsAndAgenciesView();
+
+        // Setup the Home tab in container1
+        new HomeSection(this, findViewById(R.id.layoutHome), new HomeSection.OnHomeNavigationListener() {
+            @Override
+            public void onOpenRouteDetail(RouteItem routeItem) {
+                openedMapDetailFromHome = true;
+                openedRouteListFromHome = false;
+                layoutTerminalsAgencies.setVisibility(View.GONE);
+                layoutRouteList.setVisibility(View.GONE);
+                showContainer(2);
+                openMapAndScheduleDetail(routeItem);
+            }
+
+            @Override
+            public void onOpenTerminalRoutes(String terminalName) {
+                openedRouteListFromHome = true;
+                openedMapDetailFromHome = false;
+                layoutTerminalsAgencies.setVisibility(View.GONE);
+                layoutRouteMapDetail.setVisibility(View.GONE);
+                showContainer(2);
+                openRouteDetails(terminalName);
+            }
+        });
 
         // Setup the Profile tab in container4
         profileSection = new ProfileSection(this, findViewById(R.id.layoutProfile));
@@ -166,16 +202,26 @@ public class MainActivity extends AppCompatActivity {
             public void onTabReselected(TabLayout.Tab tab) {}
         });
 
-        // Back button listener: Route list -> Terminals list
+        // Back button listener: Route list -> Home OR Terminals list
         btnBackToTerminals.setOnClickListener(v -> {
             layoutRouteList.setVisibility(View.GONE);
             layoutTerminalsAgencies.setVisibility(View.VISIBLE);
+            if (openedRouteListFromHome) {
+                openedRouteListFromHome = false;
+                showContainer(1);
+            }
         });
 
-        // Back button listener: Map detail -> Route list
+        // Back button listener: Map detail -> Home OR Route list
         btnBackToRouteListMap.setOnClickListener(v -> {
             layoutRouteMapDetail.setVisibility(View.GONE);
-            layoutRouteList.setVisibility(View.VISIBLE);
+            if (openedMapDetailFromHome) {
+                openedMapDetailFromHome = false;
+                layoutTerminalsAgencies.setVisibility(View.VISIBLE);
+                showContainer(1);
+            } else {
+                layoutRouteList.setVisibility(View.VISIBLE);
+            }
         });
     }
 
