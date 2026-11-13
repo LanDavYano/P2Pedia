@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Six boxes for a 6-digit code. Reused with <include> on the Reset code and Edit profile screens.
+     OtpInputHelper.java moves the cursor to the next box automatically. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <EditText
+        android:id="@+id/etDigit1"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="yes"
+        android:autofillHints="smsOTPCode"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/etDigit2"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/etDigit3"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/etDigit4"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/etDigit5"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/etDigit6"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_otp_box"
+        android:fontFamily="@font/plus_jakarta_sans_bold"
+        android:gravity="center"
+        android:importantForAutofill="no"
+        android:inputType="number"
+        android:maxLength="1"
+        android:textColor="@color/p2p_text_primary"
+        android:textCursorDrawable="@null"
+        android:textSize="22sp" />
+
+</LinearLayout>

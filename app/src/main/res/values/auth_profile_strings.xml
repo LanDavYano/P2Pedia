@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text for the Register / Log-in and User Profile screens.
+     Kept in a separate file so it never conflicts with strings.xml. -->
+<resources>
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Cancel and go back</string>
+    <string name="cd_logo">P2Pedia logo</string>
+    <string name="cd_verified">Verified</string>
+    <string name="error_required">This field is required</string>
+    <string name="error_password_rules">Use at least 8 characters, including a number</string>
+    <string name="error_password_mismatch">Passwords don’t match</string>
+    <string name="password_rules">At least 8 characters, including a number.</string>
+    <string name="mobile_prefix">+63</string>
+    <string name="hint_username">Enter your username</string>
+    <string name="hint_email">you@example.com</string>
+    <string name="hint_mobile">917 123 4567</string>
+    <string name="label_username">Username</string>
+    <string name="label_password">Password</string>
+    <string name="label_full_name">Full name</string>
+    <string name="label_email">Email</string>
+    <string name="label_mobile">Mobile number</string>
+
+    <string name="login_tagline">Every P2P bus route, schedule and fare in one place.</string>
+    <string name="login_welcome">Welcome back</string>
+    <string name="login_subtitle">Log in to see your saved routes and alerts.</string>
+    <string name="hint_password">Enter your password</string>
+    <string name="login_remember_me">Remember me</string>
+    <string name="login_forgot_password"><u>Forgot password?</u></string>
+    <string name="login_button">Log in</string>
+    <string name="login_or">or</string>
+    <string name="login_other_ways">Other ways to log in</string>
+    <string name="login_no_account">Don’t have an account?</string>
+    <string name="login_register_link"><u>Register</u></string>
+    <string name="login_error_invalid">Incorrect username or password</string>
+
+    <!-- Register -->
+    <string name="register_title">Create your account</string>
+    <string name="register_subtitle">Register to save routes and get suspension and fare alerts.</string>
+    <string name="hint_full_name">Juan Dela Cruz</string>
+    <string name="hint_new_username">e.g. juan.delacruz</string>
+    <string name="hint_create_password">Create a password</string>
+    <string name="label_confirm_password">Confirm password</string>
+    <string name="hint_confirm_password">Re-enter your password</string>
+    <string name="register_terms">I agree to the <b>Terms of Use</b> and <b>Privacy Policy</b>.</string>
+    <string name="register_button">Create account</string>
+    <string name="register_have_account">Already have an account?</string>
+    <string name="register_login_link"><u>Log in</u></string>
+    <string name="error_username_format">Use 4–20 letters, numbers, dots or underscores</string>
+    <string name="error_username_taken">That username is already taken</string>
+    <string name="error_email_format">Enter a valid email address</string>
+    <string name="error_mobile_format">Enter 10 digits, starting with 9</string>
+    <string name="error_terms">Please agree to the Terms of Use and Privacy Policy</string>
+    <string name="register_success">Account created. You can now log in.</string>
+
+    <string name="forgot_title">Forgot your password?</string>
+    <string name="forgot_subtitle">Enter your username, then choose where we should send a 6-digit reset code.</string>
+    <string name="forgot_send_via">Send the code via</string>
+    <string name="forgot_sms">Text message (SMS)</string>
+    <string name="forgot_email">Email</string>
+    <string name="forgot_send_code">Send code</string>
+    <string name="forgot_remembered">Remembered it?</string>
+    <string name="forgot_back_to_login"><u>Back to Log in</u></string>
+    <string name="forgot_to_destination">To %1$s</string>
+    <string name="forgot_enter_username_first">Enter your username to see where we can send the code</string>
+    <string name="error_username_not_found">We couldn’t find that username</string>
+    <string name="demo_code_toast">Demo only: your code is %1$s (real SMS/email comes with Firebase)</string>
+
+    <string name="reset_code_title">Enter the code</string>
+    <string name="reset_code_subtitle">We sent a 6-digit code to %1$s. It expires in 10 minutes.</string>
+    <string name="reset_code_didnt_get">Didn’t get it?</string>
+    <string name="reset_code_resend_in">Resend in %1$s</string>
+    <string name="reset_code_resend"><u>Resend code</u></string>
+    <string name="reset_code_wrong_method">Wrong method?</string>
+    <string name="reset_code_switch_method"><u>Choose another method</u></string>
+    <string name="reset_code_verify">Verify code</string>
+    <string name="error_code_incomplete">Enter all 6 digits</string>
+    <string name="error_code_wrong">That code isn’t right. Try again.</string>
+    <string name="cd_code_digit">Digit %1$d of 6</string>
+
+    <string name="new_password_title">Set a new password</string>
+    <string name="new_password_subtitle">Your code is verified. Choose a new password for your P2Pedia account.</string>
+    <string name="label_new_password">New password</string>
+    <string name="hint_new_password">Create a new password</string>
+    <string name="label_confirm_new_password">Confirm new password</string>
+    <string name="hint_confirm_new_password">Re-enter your new password</string>
+    <string name="new_password_save">Save new password</string>
+    <string name="new_password_saved">Password updated. Log in with your new password.</string>
+
+    <string name="social_title">Other ways to log in</string>
+    <string name="social_subtitle">Choose an account to continue. You’ll go to its sign-in page, then come right back to P2Pedia.</string>
+    <string name="social_continue_with">Continue with %1$s</string>
+    <string name="social_privacy">We never see your password. P2Pedia only receives your name and email to set up your account.</string>
+    <string name="connecting_title">Connecting to %1$s…</string>
+    <string name="connecting_subtitle">Hang tight while we open %1$s’s sign-in page. Finish signing in there and you’ll come right back to P2Pedia.</string>
+    <string name="connecting_secure">Secure connection · %1$s</string>
+    <string name="connecting_cancel">Cancel</string>
+    <string name="connecting_not_ready">%1$s sign-in isn’t connected yet. It will work once Firebase Auth is added.</string>
+
+    <string name="profile_title">Profile</string>
+    <string name="profile_verified">Verified</string>
+    <string name="profile_regular_fare">Regular fare</string>
+    <string name="profile_discount_fare">%1$s fare · 20%% off</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_personal_details">Personal details</string>
+    <string name="profile_discount_title">Discount eligibility</string>
+    <string name="profile_discount_subtitle">Your discount type. Only one can be used per account.</string>
+    <string name="profile_discount_question">Eligible for a discount?</string>
+    <string name="profile_discount_pitch" formatted="false">Students, senior citizens and PWDs get 20% off every fare. Upload a valid ID to apply.</string>
+    <string name="profile_discount_apply">Apply for a discount</string>
+    <string name="profile_status_review">Under review</string>
+    <string name="profile_status_approved">Approved</string>
+    <string name="profile_account">Account</string>
+    <string name="profile_route_alerts">Route alerts</string>
+    <string name="profile_route_alerts_desc">Suspensions and fare updates</string>
+    <string name="profile_change_password">Change password</string>
+    <string name="profile_log_out">Log out</string>
+    <string name="logout_title">Log out of P2Pedia?</string>
+    <string name="logout_message">You’ll need to log in again to see your saved routes and alerts.</string>
+    <string name="logout_cancel">Cancel</string>
+
+    <string name="edit_title">Edit profile</string>
+    <string name="edit_change_photo">Change photo</string>
+    <string name="edit_needs_verification">Needs verification</string>
+    <string name="edit_verify_title">Verify your new details</string>
+    <string name="edit_verify_message">We sent a 6-digit code to %1$s. Changes to your email or number are saved only after you verify.</string>
+    <string name="edit_resend"><u>Resend code</u></string>
+    <string name="edit_save">Save changes</string>
+    <string name="edit_send_code">Send verification code</string>
+    <string name="edit_verify_save">Verify &amp; save changes</string>
+    <string name="edit_saved">Profile updated</string>
+
+    <string name="discount_title">Discount eligibility</string>
+    <string name="discount_type">Discount type</string>
+    <string name="discount_student">Student</string>
+    <string name="discount_senior">Senior</string>
+    <string name="discount_senior_full">Senior Citizen</string>
+    <string name="discount_pwd">PWD</string>
+    <string name="discount_desc_student" formatted="false">Choose your discount type and upload a valid ID. Approved accounts see the 20% discounted fare on every route.</string>
+    <string name="discount_desc_senior" formatted="false">Upload your Senior Citizen ID to get the 20% discounted fare on every route. For passengers aged 60 and above.</string>
+    <string name="discount_desc_pwd" formatted="false">Upload your PWD ID to get the 20% discounted fare on every route.</string>
+    <string name="discount_field_student">School / University</string>
+    <string name="discount_field_senior">OSCA ID number</string>
+    <string name="discount_field_pwd">PWD ID number</string>
+    <string name="discount_hint_student">e.g. De La Salle University</string>
+    <string name="discount_hint_senior">e.g. 1234-5678</string>
+    <string name="discount_hint_pwd">e.g. 13-7604-000-0012345</string>
+    <string name="discount_upload_student">Student ID or proof of enrollment</string>
+    <string name="discount_upload_senior">Senior Citizen (OSCA) ID or valid ID showing your birth date</string>
+    <string name="discount_upload_pwd">PWD ID issued by your city or municipality</string>
+    <string name="discount_req_student">Student ID or proof of enrollment</string>
+    <string name="discount_req_senior">Senior Citizen (OSCA) ID</string>
+    <string name="discount_req_pwd">PWD ID card</string>
+    <string name="discount_front">Front of ID</string>
+    <string name="discount_front_hint">Take photo or upload</string>
+    <string name="discount_back_student">Back of ID / COE</string>
+    <string name="discount_back">Back of ID</string>
+    <string name="discount_back_hint">JPG, PNG or PDF</string>
+    <string name="discount_added">Added ✓</string>
+    <string name="discount_info">We review uploads within 1–2 days and notify you once approved. Your ID is only used to check eligibility.</string>
+    <string name="discount_submit">Submit for review</string>
+    <string name="discount_need_front">Please add the front of your ID</string>
+    <string name="discount_submitted">Submitted. We’ll notify you once it’s reviewed.</string>
+
+    <string name="change_password_title">Change password</string>
+    <string name="change_password_subtitle">Enter your current password, then choose a new one for your P2Pedia account.</string>
+    <string name="label_old_password">Old password</string>
+    <string name="hint_old_password">Type your old password</string>
+    <string name="change_password_forgot"><u>Forgot your old password?</u></string>
+    <string name="change_password_button">Update password</string>
+    <string name="error_old_password">Your old password is incorrect</string>
+    <string name="change_password_done">Password updated</string>
+</resources>

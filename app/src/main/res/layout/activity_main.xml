@@ -84,7 +84,7 @@
             android:textStyle="bold" />
     </FrameLayout>
 
-    <!-- Container 4 -->
+    <!-- Container 4: user profile screen -->
     <FrameLayout
         android:id="@+id/container4"
         android:layout_width="0dp"
@@ -95,13 +95,11 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/placeholder_text_4"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+        <include
+            android:id="@+id/layoutProfile"
+            layout="@layout/layout_profile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
     <!-- Navigation Bar Template -->
