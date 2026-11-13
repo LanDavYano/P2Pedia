@@ -11,7 +11,6 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.P2Pedia">
-        <!-- Log in is now the first screen of the app -->
         <activity
             android:name=".LoginActivity"
             android:exported="true"
@@ -27,7 +26,6 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <!-- Register / Log-in screens -->
         <activity
             android:name=".RegisterActivity"
             android:exported="false"
@@ -51,7 +49,6 @@
             android:name=".ConnectingActivity"
             android:exported="false" />
 
-        <!-- User Profile screens -->
         <activity
             android:name=".EditProfileActivity"
             android:exported="false"
