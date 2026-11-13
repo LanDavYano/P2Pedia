@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/p2p_background"
+    android:paddingHorizontal="16dp" android:paddingTop="16dp">
+
+    <TextView style="@style/P2P.Text.PageTitle"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/saved_routes_title" />
+    <TextView style="@style/P2P.Text.Body"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:text="@string/saved_routes_subtitle" />
+    <TextView style="@style/P2P.Text.Caption"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:padding="12dp"
+        android:background="@drawable/bg_card_outline" android:text="@string/route_preview_notice" />
+    <TextView android:id="@+id/tvSavedCount" style="@style/P2P.Text.Label"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="20dp" android:layout_marginBottom="8dp" tools:text="3 saved routes" />
+
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvSavedRoutes"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipToPadding="false" android:paddingBottom="16dp"
+        tools:listitem="@layout/item_saved_route_card" tools:itemCount="3" />
+
+    <androidx.core.widget.NestedScrollView android:id="@+id/savedEmptyState"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:fillViewport="true" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center" android:padding="24dp">
+            <ImageView android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/ic_bookmark" android:importantForAccessibility="no" />
+            <TextView style="@style/P2P.Text.Section"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:gravity="center" android:text="@string/saved_empty_title" />
+            <TextView style="@style/P2P.Text.Body"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:gravity="center" android:text="@string/saved_empty_body" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnBrowseSavedRoutes"
+                style="@style/Widget.P2P.Button.Primary"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="24dp" android:text="@string/browse_routes" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>
