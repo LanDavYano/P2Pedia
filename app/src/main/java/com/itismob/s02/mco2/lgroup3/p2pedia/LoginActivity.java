@@ -1,0 +1,129 @@
+package com.itismob.s02.mco2.lgroup3.p2pedia;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.inputmethod.EditorInfo;
+import android.widget.TextView;
+
+import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+
+public class LoginActivity extends AppCompatActivity {
+
+    public static final String USERNAME_KEY = "USERNAME_KEY";
+
+    private TextInputLayout tilUsername, tilPassword;
+    private TextInputEditText etUsername, etPassword;
+    private MaterialCheckBox cbRememberMe;
+    private MaterialButton btnLogin, btnOtherWays;
+    private TextView tvForgotPassword, tvRegister;
+
+    private UserManager userManager;
+
+    private final ActivityResultLauncher<Intent> registerLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    etUsername.setText(result.getData().getStringExtra(USERNAME_KEY));
+                    etPassword.setText("");
+                    etPassword.requestFocus();
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        this.userManager = new UserManager(this);
+
+        // "Remember me": skip the log in screen
+        if (userManager.shouldAutoLogin()) {
+            goToMain();
+            return;
+        }
+
+        EdgeToEdge.enable(this);
+        setContentView(R.layout.activity_login);
+        FormUtils.applyWindowInsets(findViewById(R.id.main));
+
+        // Instantiate the views
+        this.tilUsername = findViewById(R.id.tilUsername);
+        this.tilPassword = findViewById(R.id.tilPassword);
+        this.etUsername = findViewById(R.id.etUsername);
+        this.etPassword = findViewById(R.id.etPassword);
+        this.cbRememberMe = findViewById(R.id.cbRememberMe);
+        this.btnLogin = findViewById(R.id.btnLogin);
+        this.btnOtherWays = findViewById(R.id.btnOtherWays);
+        this.tvForgotPassword = findViewById(R.id.tvForgotPassword);
+        this.tvRegister = findViewById(R.id.tvRegister);
+
+        String passedUsername = getIntent().getStringExtra(USERNAME_KEY);
+        if (passedUsername != null) {
+            etUsername.setText(passedUsername);
+        }
+
+        FormUtils.clearErrorOnType(tilUsername, tilPassword);
+
+        btnLogin.setOnClickListener(v -> attemptLogin());
+
+        etPassword.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                attemptLogin();
+                return true;
+            }
+            return false;
+        });
+
+        tvForgotPassword.setOnClickListener(v -> {
+            Intent intent = new Intent(LoginActivity.this, ForgotPasswordActivity.class);
+            intent.putExtra(USERNAME_KEY, FormUtils.text(etUsername));
+            startActivity(intent);
+        });
+
+        tvRegister.setOnClickListener(v ->
+                registerLauncher.launch(new Intent(LoginActivity.this, RegisterActivity.class)));
+
+        btnOtherWays.setOnClickListener(v ->
+                startActivity(new Intent(LoginActivity.this, SocialLoginActivity.class)));
+    }
+
+    private void attemptLogin() {
+        String username = FormUtils.text(etUsername);
+        String password = etPassword.getText() == null ? "" : etPassword.getText().toString();
+
+        boolean valid = true;
+        if (username.isEmpty()) {
+            tilUsername.setError(getString(R.string.error_required));
+            valid = false;
+        }
+        if (password.isEmpty()) {
+            tilPassword.setError(getString(R.string.error_required));
+            valid = false;
+        }
+        if (!valid) {
+            return;
+        }
+
+        if (!userManager.checkPassword(username, password)) {
+            tilPassword.setError(getString(R.string.login_error_invalid));
+            return;
+        }
+
+        userManager.startSession(username, cbRememberMe.isChecked());
+        goToMain();
+    }
+
+    private void goToMain() {
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+}
