@@ -9,7 +9,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
-import java.util.List;
 
 /*
  * "Other ways to log in": a RecyclerView of Google / Facebook / Apple options.
@@ -18,7 +17,8 @@ public class SocialLoginActivity extends AppCompatActivity {
 
     private RecyclerView rvLoginOptions;
     private ImageButton btnBack;
-    private List<LoginOption> optionList;
+    private ArrayList<LoginOption> optionList;
+    private LoginOptionAdapter loginOptionAdapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,19 +27,19 @@ public class SocialLoginActivity extends AppCompatActivity {
         setContentView(R.layout.activity_social_login);
         FormUtils.applyWindowInsets(findViewById(R.id.main));
 
-        // Instantiate the views
+        // Step 1. Get the data
+        this.optionList = DataHelper.loadLoginOptions();
+
+        // Step 2. Find the views
         this.rvLoginOptions = findViewById(R.id.rvLoginOptions);
         this.btnBack = findViewById(R.id.btnBack);
 
-        // Step 1. Get the data
-        this.optionList = new ArrayList<>();
-        optionList.add(new LoginOption("Google", "G", "accounts.google.com"));
-        optionList.add(new LoginOption("Facebook", "f", "facebook.com"));
-        optionList.add(new LoginOption("Apple", "A", "appleid.apple.com"));
+        // Step 3. Tell how it arranges the rows
+        this.rvLoginOptions.setLayoutManager(new LinearLayoutManager(this));
 
-        // Step 2-4. Layout manager + adapter
-        rvLoginOptions.setLayoutManager(new LinearLayoutManager(this));
-        rvLoginOptions.setAdapter(new LoginOptionAdapter(optionList));
+        // Step 4. Give the adapter
+        this.loginOptionAdapter = new LoginOptionAdapter(this.optionList);
+        this.rvLoginOptions.setAdapter(this.loginOptionAdapter);
 
         btnBack.setOnClickListener(v -> finish());
     }
