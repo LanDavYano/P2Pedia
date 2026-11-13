@@ -4,11 +4,28 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+
+    <!-- Start Node Circle (Top-Left) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#757575"
+        android:strokeWidth="2"
+        android:pathData="M 6 6 m -2 0 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0" />
+
+    <!-- Serpentine Route Line -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#757575"
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M 6 5 A 2.5 2.5 0 1 1 6 4.99 C 12 5, 12 19, 18 19 A 2.5 2.5 0 1 1 18 18.99" />
+        android:pathData="M 6 8 V 14 C 6 17.5, 12 17.5, 12 14 V 10 C 12 6.5, 18 6.5, 18 10 V 16" />
+
+    <!-- End Node Circle (Bottom-Right) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#757575"
+        android:strokeWidth="2"
+        android:pathData="M 18 18 m -2 0 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0" />
+
 </vector>

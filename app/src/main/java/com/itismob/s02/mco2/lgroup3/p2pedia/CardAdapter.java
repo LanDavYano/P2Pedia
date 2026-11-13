@@ -12,10 +12,16 @@ import java.util.List;
 
 public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder> {
 
-    private List<CardItem> cardList;
+    public interface OnCardClickListener {
+        void onCardClick(CardItem item);
+    }
 
-    public CardAdapter(List<CardItem> cardList) {
+    private List<CardItem> cardList;
+    private final OnCardClickListener listener;
+
+    public CardAdapter(List<CardItem> cardList, OnCardClickListener listener) {
         this.cardList = cardList;
+        this.listener = listener;
     }
 
     public void updateData(List<CardItem> newCardList) {
@@ -34,6 +40,11 @@ public class CardAdapter extends RecyclerView.Adapter<CardAdapter.CardViewHolder
     public void onBindViewHolder(@NonNull CardViewHolder holder, int position) {
         CardItem item = cardList.get(position);
         holder.tvCardTitle.setText(item.getTitle());
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onCardClick(item);
+            }
+        });
     }
 
     @Override
