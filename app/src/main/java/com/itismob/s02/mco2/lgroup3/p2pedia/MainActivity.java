@@ -27,6 +27,8 @@ public class MainActivity extends AppCompatActivity {
     private View container3;
     private View container4;
 
+    private ProfileSection profileSection;
+
     private CardAdapter cardAdapter;
     private RouteAdapter routeAdapter;
     private List<CardItem> terminalList;
