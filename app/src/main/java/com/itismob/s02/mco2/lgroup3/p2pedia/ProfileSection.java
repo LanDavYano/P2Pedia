@@ -21,7 +21,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.ArrayList;
-import java.util.List;
 
 /*
  * Runs the Profile tab (layout_profile.xml inside container4 of MainActivity).
@@ -96,13 +95,8 @@ public class ProfileSection {
         tvAvatarInitials.setText(user.getInitials());
         showPhoto(user.getPhotoUri());
 
-        // personal details list
-        List<ProfileDetail> details = new ArrayList<>();
-        details.add(new ProfileDetail(activity.getString(R.string.label_full_name), user.getFullName(), false));
-        details.add(new ProfileDetail(activity.getString(R.string.label_email), user.getEmail(), true));
-        details.add(new ProfileDetail(activity.getString(R.string.label_mobile),
-                UserManager.formatMobile(user.getMobile()), true));
-        detailAdapter.updateData(details);
+        // personal details list (data prepared by DataHelper)
+        detailAdapter.updateData(DataHelper.loadProfileDetails(activity, user));
 
         showDiscount();
 
