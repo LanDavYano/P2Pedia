@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Log out of P2Pedia?" confirmation dialog -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <FrameLayout
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_icon_circle_danger">
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_logout"
+            app:tint="@color/p2p_danger" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvLogoutTitle"
+        style="@style/P2P.Text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:fontFamily="@font/plus_jakarta_sans_extrabold"
+        android:gravity="center"
+        android:text="@string/logout_title"
+        android:textSize="20sp" />
+
+    <TextView
+        style="@style/P2P.Text.Body"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:text="@string/logout_message" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnConfirmLogout"
+        style="@style/Widget.P2P.Button.Danger"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/profile_log_out" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCancelLogout"
+        style="@style/Widget.P2P.Button.Outlined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:minHeight="52dp"
+        android:text="@string/logout_cancel"
+        android:textSize="16sp" />
+</LinearLayout>
