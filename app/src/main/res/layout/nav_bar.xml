@@ -4,7 +4,7 @@
     android:id="@+id/navBar"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/colorBackground"
+    android:background="@color/p2p_background"
     android:orientation="vertical"
     tools:layout_gravity="bottom">
 
@@ -18,7 +18,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="?android:attr/colorBackground"
+        android:background="@color/p2p_background"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

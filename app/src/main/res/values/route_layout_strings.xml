@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_routes_title">Saved Routes</string>
+    <string name="saved_routes_subtitle">Your usual trips, all in one place.</string>
+    <string name="route_preview_notice">Layout preview · Sample route information</string>
+    <plurals name="saved_route_count">
+        <item quantity="one">%1$d saved route</item>
+        <item quantity="other">%1$d saved routes</item>
+    </plurals>
+    <string name="saved_empty_title">Your next trip starts here</string>
+    <string name="saved_empty_body">Browse routes and tap Save Route to keep a trip here.</string>
+    <string name="browse_routes">Browse Routes</string>
+    <string name="view_all_saved">View all</string>
+    <string name="view_route_details">View route details</string>
+    <string name="route_details_title">Route Details</string>
+    <string name="route_preview_map">Route preview</string>
+    <string name="route_preview_map_note">Illustrative route · Not to scale</string>
+    <string name="route_origin">Origin terminal</string>
+    <string name="route_destination">Destination terminal</string>
+    <string name="route_operator">Bus operator</string>
+    <string name="route_operator_sample">Sample P2P operator</string>
+    <string name="route_status_sample">Available · Sample</string>
+    <string name="route_schedules">Schedules</string>
+    <string name="route_fares">Fare Matrix</string>
+    <string name="route_payment">Payment</string>
+    <string name="route_weekdays">Weekdays</string>
+    <string name="route_weekends">Weekends</string>
+    <string name="route_outbound">Outbound</string>
+    <string name="route_return">Return</string>
+    <string name="route_direction">%1$s → %2$s</string>
+    <string name="route_weekday_hours">Monday–Friday · 5:30 am–9:30 pm</string>
+    <string name="route_weekend_hours">Saturday–Sunday · 7:00 am–8:00 pm</string>
+    <string name="route_schedule_note">Sample departures and estimated arrivals for this layout preview.</string>
+    <string name="route_departure">Departure</string>
+    <string name="route_arrival">Est. arrival</string>
+    <string name="route_regular_fare">Regular</string>
+    <string name="route_student_fare">Student</string>
+    <string name="route_senior_fare">Senior citizen</string>
+    <string name="route_pwd_fare">Person with disability</string>
+    <string name="route_fare_note">Sample fares per person, one way. Discounted amounts are shown for layout demonstration only.</string>
+    <string name="route_payment_title">Accepted payment modes</string>
+    <string name="route_payment_note">Sample options for this layout. Confirm accepted payment methods with the operator before travel.</string>
+    <string name="route_cash">Cash</string>
+    <string name="route_beep">Beep card</string>
+    <string name="route_gcash">GCash</string>
+    <string name="route_card">Debit / credit card</string>
+    <string name="route_save">Save Route</string>
+    <string name="route_saved">Saved · Tap to remove</string>
+    <string name="route_saved_feedback">Added to Saved Routes in this preview</string>
+    <string name="route_removed_feedback">Removed from Saved Routes in this preview</string>
+    <string name="route_fare_unknown">Not provided</string>
+</resources>
