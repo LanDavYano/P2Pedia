@@ -38,6 +38,8 @@ public class HomeSection {
     private final AutoCompleteTextView actvFrom;
     private final AutoCompleteTextView actvTo;
     private final MaterialCardView cardAnnouncement;
+    private final SavedRouteAdapter savedAdapter;
+    private final View savedEmptyHint;
 
     public HomeSection(AppCompatActivity activity, View root, OnHomeNavigationListener listener) {
         this.activity = activity;
@@ -59,7 +61,8 @@ public class HomeSection {
         btnNotifications.setOnClickListener(v -> showNotificationsDialog());
 
         rvSavedRoutes.setLayoutManager(new GridLayoutManager(activity, 2));
-        SavedRouteAdapter savedAdapter = new SavedRouteAdapter(getSampleSavedRoutes(), routeItem -> {
+        savedEmptyHint = root.findViewById(R.id.tvHomeSavedEmpty);
+        savedAdapter = new SavedRouteAdapter(new ArrayList<>(), routeItem -> {
             if (navigationListener != null) {
                 navigationListener.onOpenRouteDetail(routeItem);
             }
@@ -169,12 +172,9 @@ public class HomeSection {
                 .show();
     }
 
-    private List<RouteItem> getSampleSavedRoutes() {
-        List<RouteItem> list = new ArrayList<>();
-        list.add(new RouteItem("Alabang to Greenbelt", "₱110", "ETA: 30-40 mins", "Next: 5:45 pm"));
-        list.add(new RouteItem("PITX to One Ayala", "₱90", "ETA: 25-35 mins", "Next: 6:00 pm"));
-        list.add(new RouteItem("TriNoma to Clark Airport", "₱250", "ETA: 90-110 mins", "Next: 6:15 pm"));
-        return list;
+    public void updateSavedRoutes(List<RouteItem> routes) {
+        savedAdapter.updateData(new ArrayList<>(routes.subList(0, Math.min(3, routes.size()))));
+        savedEmptyHint.setVisibility(routes.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private List<CardItem> getSampleTopTerminals() {
