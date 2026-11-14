@@ -1,238 +1,500 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="@color/p2p_background"
+    android:clickable="true"
+    android:focusable="true">
 
-    <!-- Header Bar with Back Button -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:gravity="center_vertical"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        android:paddingHorizontal="12dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:gravity="center_vertical">
 
         <ImageButton
             android:id="@+id/btnBackToRouteListMap"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/btn_back"
-            android:src="@drawable/ic_arrow_back" />
+            style="@style/Widget.P2P.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_arrow_back"
+            android:contentDescription="@string/btn_back" />
 
         <TextView
-            android:id="@+id/tvMapRouteTitle"
+            style="@style/P2P.Text.ToolbarTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:text="@string/route_details_title"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="?android:attr/textColorPrimary"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            tools:text="Alabang Town Center - Greenbelt 1" />
-
+            android:paddingVertical="12dp" />
     </LinearLayout>
 
-    <!-- Header Divider Line -->
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#E0E0E0" />
+        android:background="@color/p2p_divider" />
 
-    <!-- Map & Schedule Container -->
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/routeDetailScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <!-- Map Placeholder Area (Fills entire background) -->
-        <FrameLayout
-            android:id="@+id/mapPlaceholderArea"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:background="@drawable/bg_map_placeholder"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:paddingBottom="24dp">
+
+            <TextView
+                style="@style/P2P.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/route_preview_notice"
+                android:layout_marginBottom="16dp" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal|top"
-                android:layout_marginTop="24dp"
-                android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:background="@drawable/bg_card_outline">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    style="@style/P2P.Text.Label"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/map_view_title"
-                    android:textColor="#333333"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+                    android:text="@string/route_preview_map" />
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="104dp"
+                    android:layout_marginTop="8dp"
+                    android:src="@drawable/route_preview_line"
+                    android:scaleType="fitXY"
+                    android:importantForAccessibility="no" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/map_view_subtitle"
-                    android:textColor="#666666"
-                    android:textSize="14sp" />
-
+                    android:text="@string/route_preview_map_note" />
             </LinearLayout>
 
-        </FrameLayout>
-
-        <!-- Semi-Transparent Floating Schedule Panel Overlaid at Bottom -->
-        <LinearLayout
-            android:id="@+id/schedulePanel"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginHorizontal="12dp"
-            android:layout_marginTop="90dp"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_schedule_panel"
-            android:elevation="4dp"
-            android:orientation="vertical"
-            android:padding="12dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <!-- Scrollable Schedule Table -->
-            <ScrollView
+            <TextView
+                style="@style/P2P.Text.Heading"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:fillViewport="true">
+                android:layout_height="wrap_content"
+                android:id="@+id/tvMapRouteTitle"
+                android:layout_marginTop="20dp" />
+
+            <TextView
+                style="@style/P2P.Text.Chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/route_status_sample"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_chip_success"
+                android:textColor="@color/p2p_success" />
+
+            <TextView
+                style="@style/P2P.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:id="@+id/tvSelectedEta"
+                android:layout_marginTop="12dp" />
+
+            <TextView
+                style="@style/P2P.Text.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:id="@+id/tvSelectedNextTrip"
+                android:layout_marginTop="4dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="16dp"
+                android:padding="16dp"
+                android:background="@drawable/bg_card_outline">
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_origin" />
+
+                <TextView
+                    style="@style/P2P.Text.RowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/tvRouteOrigin"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_destination"
+                    android:layout_marginTop="14dp" />
+
+                <TextView
+                    style="@style/P2P.Text.RowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/tvRouteDestination"
+                    android:layout_marginTop="4dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_operator"
+                    android:layout_marginTop="14dp" />
+
+                <TextView
+                    style="@style/P2P.Text.RowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_operator_sample"
+                    android:layout_marginTop="4dp" />
+            </LinearLayout>
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/routeDetailTabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@color/p2p_background"
+                app:tabTextColor="@color/p2p_text_secondary"
+                app:tabSelectedTextColor="@color/p2p_text_primary"
+                app:tabIndicatorColor="@color/p2p_primary"
+                app:tabTextAppearance="@style/P2P.RouteTab"
+                app:tabMode="fixed">
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_schedules" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_fares" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_payment" />
+            </com.google.android.material.tabs.TabLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/routeSchedulePanel">
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/routeDirectionToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:singleSelection="true"
+                    app:selectionRequired="true"
+                    app:checkedButton="@id/btnRouteOutbound">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRouteOutbound"
+                        style="@style/Widget.P2P.Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/route_outbound" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRouteReturn"
+                        style="@style/Widget.P2P.Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/route_return" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <TextView
+                    style="@style/P2P.Text.RowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/tvScheduleDirection"
+                    android:layout_marginTop="16dp" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/routeDayToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:singleSelection="true"
+                    app:selectionRequired="true"
+                    app:checkedButton="@id/btnRouteWeekdays">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRouteWeekdays"
+                        style="@style/Widget.P2P.Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/route_weekdays" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRouteWeekends"
+                        style="@style/Widget.P2P.Button.Toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/route_weekends" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/tvScheduleHours"
+                    android:layout_marginTop="12dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
 
-                    <!-- Left Column: Direction 1 -->
-                    <LinearLayout
+                    <TextView
+                        style="@style/P2P.Text.Body"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:text="@string/route_departure"
+                        android:layout_weight="1" />
 
-                        <TextView
-                            android:id="@+id/tvDir1Title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textColor="#2196F3"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            tools:text="Alabang Town Center - Greenbelt 1" />
-
-                        <TextView
-                            android:id="@+id/tvDir1Days"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/label_monday_friday"
-                            android:textColor="#666666"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvDir1Hours"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textColor="#666666"
-                            android:textSize="13sp"
-                            tools:text="05:30 AM - 09:30 PM" />
-
-                        <!-- Header Bar -->
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:background="#CCCCCC"
-                            android:padding="8dp"
-                            android:text="@string/label_departure"
-                            android:textColor="#000000"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <!-- Departure Times List -->
-                        <LinearLayout
-                            android:id="@+id/llDir1Times"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical" />
-
-                    </LinearLayout>
-
-                    <!-- Right Column: Direction 2 -->
-                    <LinearLayout
+                    <TextView
+                        style="@style/P2P.Text.RowTitle"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tvDir2Title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textColor="#2196F3"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            tools:text="Greenbelt 1 - Alabang Town Center" />
-
-                        <TextView
-                            android:id="@+id/tvDir2Days"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/label_monday_friday"
-                            android:textColor="#666666"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tvDir2Hours"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textColor="#666666"
-                            android:textSize="13sp"
-                            tools:text="06:30 AM - 10:00 PM" />
-
-                        <!-- Header Bar -->
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:background="#CCCCCC"
-                            android:padding="8dp"
-                            android:text="@string/label_departure"
-                            android:textColor="#000000"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <!-- Departure Times List -->
-                        <LinearLayout
-                            android:id="@+id/llDir2Times"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical" />
-
-                    </LinearLayout>
-
+                        android:text="@string/route_arrival"
+                        android:layout_marginStart="12dp"
+                        android:gravity="end"
+                        android:layout_weight="1" />
                 </LinearLayout>
 
-            </ScrollView>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:id="@+id/routeScheduleRows" />
 
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_schedule_note"
+                    android:layout_marginTop="12dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/routeFarePanel"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        style="@style/P2P.Text.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/route_regular_fare"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        style="@style/P2P.Text.RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/tvRegularFare"
+                        android:layout_marginStart="12dp"
+                        android:gravity="end"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        style="@style/P2P.Text.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/route_student_fare"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        style="@style/P2P.Text.RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/tvStudentFare"
+                        android:layout_marginStart="12dp"
+                        android:gravity="end"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        style="@style/P2P.Text.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/route_senior_fare"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        style="@style/P2P.Text.RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/tvSeniorFare"
+                        android:layout_marginStart="12dp"
+                        android:gravity="end"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        style="@style/P2P.Text.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:text="@string/route_pwd_fare"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        style="@style/P2P.Text.RowTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:id="@+id/tvPwdFare"
+                        android:layout_marginStart="12dp"
+                        android:gravity="end"
+                        android:layout_weight="1" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_fare_note"
+                    android:layout_marginTop="12dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/routePaymentPanel"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/P2P.Text.RowTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_payment_title"
+                    android:layout_marginTop="16dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_cash"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
+                    android:background="@drawable/bg_card_outline"
+                    app:drawableStartCompat="@drawable/ic_check_small"
+                    android:drawablePadding="12dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_beep"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
+                    android:background="@drawable/bg_card_outline"
+                    app:drawableStartCompat="@drawable/ic_check_small"
+                    android:drawablePadding="12dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_gcash"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
+                    android:background="@drawable/bg_card_outline"
+                    app:drawableStartCompat="@drawable/ic_check_small"
+                    android:drawablePadding="12dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_card"
+                    android:layout_marginTop="12dp"
+                    android:padding="14dp"
+                    android:background="@drawable/bg_card_outline"
+                    app:drawableStartCompat="@drawable/ic_check_small"
+                    android:drawablePadding="12dp" />
+
+                <TextView
+                    style="@style/P2P.Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/route_payment_note"
+                    android:layout_marginTop="16dp" />
+            </LinearLayout>
         </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:background="@color/p2p_background">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveSelectedRoute"
+            style="@style/Widget.P2P.Button.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/route_save"
+            app:icon="@drawable/ic_bookmark"
+            app:iconGravity="textStart" />
+    </LinearLayout>
 </LinearLayout>

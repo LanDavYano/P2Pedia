@@ -4,7 +4,10 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
+import android.content.res.ColorStateList;
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -30,7 +33,12 @@ public class MainActivity extends AppCompatActivity {
     private ProfileSection profileSection;
 
     private boolean openedRouteListFromHome = false;
-    private boolean openedMapDetailFromHome = false;
+    private int activeContainer = 1;
+    private HomeSection homeSection;
+    private SavedRouteAdapter savedRouteAdapter;
+    private RoutePreviewState routePreview;
+    private SelectedRouteSection selectedRouteSection;
+    private OnBackPressedCallback navigationBack;
 
     private CardAdapter cardAdapter;
     private RouteAdapter routeAdapter;
@@ -42,13 +50,6 @@ public class MainActivity extends AppCompatActivity {
     private View layoutRouteMapDetail;
     private TextView tvRouteListHeader;
 
-    private TextView tvMapRouteTitle;
-    private TextView tvDir1Title;
-    private TextView tvDir1Hours;
-    private LinearLayout llDir1Times;
-    private TextView tvDir2Title;
-    private TextView tvDir2Hours;
-    private LinearLayout llDir2Times;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -82,14 +83,11 @@ public class MainActivity extends AppCompatActivity {
         ImageButton btnNavSaved = findViewById(R.id.btn_navSaved);
         ImageButton btnNavProfile = findViewById(R.id.btn_navProfile);
 
-        // Set click listeners to switch between containers
         btnNavHome.setOnClickListener(v -> showContainer(1));
         btnNavRoutes.setOnClickListener(v -> {
-            if (openedRouteListFromHome || openedMapDetailFromHome) {
+            if (openedRouteListFromHome) {
                 openedRouteListFromHome = false;
-                openedMapDetailFromHome = false;
                 layoutRouteList.setVisibility(View.GONE);
-                layoutRouteMapDetail.setVisibility(View.GONE);
                 layoutTerminalsAgencies.setVisibility(View.VISIBLE);
             }
             showContainer(2);
@@ -97,25 +95,21 @@ public class MainActivity extends AppCompatActivity {
         btnNavSaved.setOnClickListener(v -> showContainer(3));
         btnNavProfile.setOnClickListener(v -> showContainer(4));
 
+        routePreview = new RoutePreviewState(savedInstanceState == null ? null
+                : savedInstanceState.getBundle("routePreview"));
         // Setup Terminals, Agencies, Route list, and Map/Schedule views
         setupTerminalsAndAgenciesView();
 
         // Setup the Home tab in container1
-        new HomeSection(this, findViewById(R.id.layoutHome), new HomeSection.OnHomeNavigationListener() {
+        homeSection = new HomeSection(this, findViewById(R.id.layoutHome), new HomeSection.OnHomeNavigationListener() {
             @Override
             public void onOpenRouteDetail(RouteItem routeItem) {
-                openedMapDetailFromHome = true;
-                openedRouteListFromHome = false;
-                layoutTerminalsAgencies.setVisibility(View.GONE);
-                layoutRouteList.setVisibility(View.GONE);
-                showContainer(2);
                 openMapAndScheduleDetail(routeItem);
             }
 
             @Override
             public void onOpenTerminalRoutes(String terminalName) {
                 openedRouteListFromHome = true;
-                openedMapDetailFromHome = false;
                 layoutTerminalsAgencies.setVisibility(View.GONE);
                 layoutRouteMapDetail.setVisibility(View.GONE);
                 showContainer(2);
@@ -125,6 +119,41 @@ public class MainActivity extends AppCompatActivity {
 
         // Setup the Profile tab in container4
         profileSection = new ProfileSection(this, findViewById(R.id.layoutProfile));
+        RecyclerView savedList = findViewById(R.id.rvSavedRoutes);
+        savedList.setLayoutManager(new LinearLayoutManager(this));
+        savedRouteAdapter = new SavedRouteAdapter(routePreview.getSaved(), this::openMapAndScheduleDetail);
+        savedList.setAdapter(savedRouteAdapter);
+        findViewById(R.id.btnBrowseSavedRoutes).setOnClickListener(v -> {
+            openedRouteListFromHome = false;
+            layoutRouteList.setVisibility(View.GONE);
+            layoutTerminalsAgencies.setVisibility(View.VISIBLE);
+            showContainer(2);
+        });
+        findViewById(R.id.btnViewAllSaved).setOnClickListener(v -> showContainer(3));
+        selectedRouteSection = new SelectedRouteSection(layoutRouteMapDetail, routePreview,
+                this::navigateBack, this::refreshSavedRoutes);
+        refreshSavedRoutes();
+        navigationBack = new OnBackPressedCallback(false) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        };
+        getOnBackPressedDispatcher().addCallback(this, navigationBack);
+
+        if (savedInstanceState != null) {
+            TabLayout browseTabs = findViewById(R.id.tabLayout);
+            browseTabs.selectTab(browseTabs.getTabAt(savedInstanceState.getInt("browseTab")));
+            String listTitle = savedInstanceState.getString("listTitle");
+            if (listTitle != null) openRouteDetails(listTitle);
+            openedRouteListFromHome = savedInstanceState.getBoolean("listFromHome");
+            showContainer(savedInstanceState.getInt("activeContainer", 1));
+            Bundle detail = savedInstanceState.getBundle("selectedRoute");
+            if (detail != null) {
+                selectedRouteSection.bind(RoutePreviewState.readRoute(detail.getBundle("route")), detail);
+                layoutRouteMapDetail.setVisibility(View.VISIBLE);
+            }
+        } else {
+            showContainer(1);
+        }
+        updateBackNavigation();
     }
 
     @Override
@@ -143,15 +172,6 @@ public class MainActivity extends AppCompatActivity {
 
         tvRouteListHeader = findViewById(R.id.tvRouteListHeader);
         ImageButton btnBackToTerminals = findViewById(R.id.btnBackToTerminals);
-
-        tvMapRouteTitle = findViewById(R.id.tvMapRouteTitle);
-        ImageButton btnBackToRouteListMap = findViewById(R.id.btnBackToRouteListMap);
-        tvDir1Title = findViewById(R.id.tvDir1Title);
-        tvDir1Hours = findViewById(R.id.tvDir1Hours);
-        llDir1Times = findViewById(R.id.llDir1Times);
-        tvDir2Title = findViewById(R.id.tvDir2Title);
-        tvDir2Hours = findViewById(R.id.tvDir2Hours);
-        llDir2Times = findViewById(R.id.llDir2Times);
 
         // Sample Terminal items
         terminalList = new ArrayList<>();
@@ -202,27 +222,7 @@ public class MainActivity extends AppCompatActivity {
             public void onTabReselected(TabLayout.Tab tab) {}
         });
 
-        // Back button listener: Route list -> Home OR Terminals list
-        btnBackToTerminals.setOnClickListener(v -> {
-            layoutRouteList.setVisibility(View.GONE);
-            layoutTerminalsAgencies.setVisibility(View.VISIBLE);
-            if (openedRouteListFromHome) {
-                openedRouteListFromHome = false;
-                showContainer(1);
-            }
-        });
-
-        // Back button listener: Map detail -> Home OR Route list
-        btnBackToRouteListMap.setOnClickListener(v -> {
-            layoutRouteMapDetail.setVisibility(View.GONE);
-            if (openedMapDetailFromHome) {
-                openedMapDetailFromHome = false;
-                layoutTerminalsAgencies.setVisibility(View.VISIBLE);
-                showContainer(1);
-            } else {
-                layoutRouteList.setVisibility(View.VISIBLE);
-            }
-        });
+        btnBackToTerminals.setOnClickListener(v -> navigateBack());
     }
 
     private void openRouteDetails(String title) {
@@ -230,56 +230,70 @@ public class MainActivity extends AppCompatActivity {
         routeAdapter.updateData(getSampleRoutesForTitle(title));
         layoutTerminalsAgencies.setVisibility(View.GONE);
         layoutRouteList.setVisibility(View.VISIBLE);
+        updateBackNavigation();
     }
 
     private void openMapAndScheduleDetail(RouteItem routeItem) {
-        tvMapRouteTitle.setText(routeItem.getRouteName());
-
-        String[] parts = routeItem.getRouteName().split(" to ");
-        String dir1Name = routeItem.getRouteName();
-        String dir2Name = parts.length == 2 ? parts[1] + " - " + parts[0] : routeItem.getRouteName() + " (Return)";
-
-        tvDir1Title.setText(dir1Name);
-        tvDir1Hours.setText("05:30 AM - 09:30 PM");
-
-        tvDir2Title.setText(dir2Name);
-        tvDir2Hours.setText("06:30 AM - 10:00 PM");
-
-        String[] dir1Times = {
-            "05:30 AM", "06:00 AM", "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM", "09:30 AM"
-        };
-        String[] dir2Times = {
-            "06:30 AM", "07:00 AM", "07:30 AM", "08:00 AM", "08:30 AM", "09:00 AM", "09:30 AM", "10:00 AM"
-        };
-
-        populateScheduleTimes(llDir1Times, dir1Times);
-        populateScheduleTimes(llDir2Times, dir2Times);
-
-        layoutRouteList.setVisibility(View.GONE);
+        selectedRouteSection.bind(routeItem, null);
         layoutRouteMapDetail.setVisibility(View.VISIBLE);
+        updateBackNavigation();
     }
 
-    private void populateScheduleTimes(LinearLayout container, String[] times) {
-        container.removeAllViews();
-        int pxPadding = dpToPx(8);
-        for (int i = 0; i < times.length; i++) {
-            TextView timeTv = new TextView(this);
-            timeTv.setText(times[i]);
-            timeTv.setTextSize(14);
-            timeTv.setTextColor(0xFF000000);
-            timeTv.setPadding(pxPadding, pxPadding, pxPadding, pxPadding);
-            if (i % 2 == 0) {
-                timeTv.setBackgroundColor(0xFFF9F9F9);
-            } else {
-                timeTv.setBackgroundColor(0xFFFFFFFF);
+    private void refreshSavedRoutes() {
+        List<RouteItem> saved = routePreview.getSaved();
+        savedRouteAdapter.updateData(saved);
+        homeSection.updateSavedRoutes(saved);
+        ((TextView) findViewById(R.id.tvSavedCount)).setText(getResources()
+                .getQuantityString(R.plurals.saved_route_count, saved.size(), saved.size()));
+        findViewById(R.id.rvSavedRoutes).setVisibility(saved.isEmpty() ? View.GONE : View.VISIBLE);
+        findViewById(R.id.savedEmptyState).setVisibility(saved.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private void navigateBack() {
+        if (layoutRouteMapDetail.getVisibility() == View.VISIBLE) {
+            layoutRouteMapDetail.setVisibility(View.GONE);
+        } else if (activeContainer == 2 && layoutRouteList.getVisibility() == View.VISIBLE) {
+            layoutRouteList.setVisibility(View.GONE);
+            layoutTerminalsAgencies.setVisibility(View.VISIBLE);
+            if (openedRouteListFromHome) {
+                openedRouteListFromHome = false;
+                showContainer(1);
             }
-            container.addView(timeTv);
+        } else {
+            showContainer(1);
+        }
+        updateBackNavigation();
+    }
+
+    private void updateBackNavigation() {
+        if (layoutRouteMapDetail != null) {
+            int accessibility = layoutRouteMapDetail.getVisibility() == View.VISIBLE
+                    ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+            for (View container : new View[]{container1, container2, container3, container4}) {
+                container.setImportantForAccessibility(accessibility);
+            }
+        }
+        if (navigationBack != null) {
+            navigationBack.setEnabled(layoutRouteMapDetail.getVisibility() == View.VISIBLE
+                    || activeContainer != 1);
         }
     }
 
-    private int dpToPx(int dp) {
-        float density = getResources().getDisplayMetrics().density;
-        return Math.round(dp * density);
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (routePreview == null) return;
+        outState.putBundle("routePreview", routePreview.toBundle());
+        outState.putInt("activeContainer", activeContainer);
+        outState.putBoolean("listFromHome", openedRouteListFromHome);
+        outState.putInt("browseTab", ((TabLayout) findViewById(R.id.tabLayout)).getSelectedTabPosition());
+        if (layoutRouteList.getVisibility() == View.VISIBLE) {
+            outState.putString("listTitle", tvRouteListHeader.getText().toString());
+        }
+        if (layoutRouteMapDetail.getVisibility() == View.VISIBLE) {
+            outState.putBundle("selectedRoute", selectedRouteSection.saveState());
+        }
     }
 
     private List<RouteItem> getSampleRoutesForTitle(String title) {
@@ -309,9 +323,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showContainer(int containerNumber) {
+        activeContainer = containerNumber;
+        if (layoutRouteMapDetail != null) layoutRouteMapDetail.setVisibility(View.GONE);
         container1.setVisibility(containerNumber == 1 ? View.VISIBLE : View.GONE);
         container2.setVisibility(containerNumber == 2 ? View.VISIBLE : View.GONE);
         container3.setVisibility(containerNumber == 3 ? View.VISIBLE : View.GONE);
         container4.setVisibility(containerNumber == 4 ? View.VISIBLE : View.GONE);
+        int[] buttons = {R.id.btn_navHome, R.id.btn_navRoutes, R.id.btn_navSaved, R.id.btn_navProfile};
+        for (int i = 0; i < buttons.length; i++) {
+            ImageButton button = findViewById(buttons[i]);
+            boolean selected = i + 1 == containerNumber;
+            button.setSelected(selected);
+            button.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(this,
+                    selected ? R.color.p2p_primary : R.color.p2p_icon)));
+            button.setBackgroundResource(selected ? R.drawable.bg_option_selected : 0);
+        }
+        updateBackNavigation();
     }
 }

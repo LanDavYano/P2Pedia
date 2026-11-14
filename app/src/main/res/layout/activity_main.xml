@@ -52,14 +52,6 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <!-- Route Map & Schedule Details View (Shown when tapping a route card) -->
-        <include
-            android:id="@+id/layoutRouteMapDetail"
-            layout="@layout/layout_route_map_detail"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-
     </FrameLayout>
 
     <!-- Container 3 -->
@@ -73,13 +65,9 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/placeholder_text_3"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+        <include android:id="@+id/layoutSavedRoutes"
+            layout="@layout/layout_saved_routes"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
     </FrameLayout>
 
     <!-- Container 4: user profile screen -->
@@ -99,6 +87,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
     </FrameLayout>
+
+    <!-- One detail overlay shared by Home, Routes, and Saved. The source stays underneath. -->
+    <include android:id="@+id/layoutRouteMapDetail" layout="@layout/layout_route_map_detail"
+        android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toTopOf="@id/navBar"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Navigation Bar Template -->
     <include
