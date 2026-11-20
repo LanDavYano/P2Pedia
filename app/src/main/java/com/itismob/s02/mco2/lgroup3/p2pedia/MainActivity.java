@@ -184,12 +184,11 @@ public class MainActivity extends AppCompatActivity {
 
         // Sample Agency items
         agencyList = new ArrayList<>();
-        agencyList.add(new CardItem("placeholder 1"));
-        agencyList.add(new CardItem("idk"));
-        agencyList.add(new CardItem("MARCS BUSES"));
-        agencyList.add(new CardItem("ZARATE CORP"));
-        agencyList.add(new CardItem("FAJARDO EXPRESS"));
-        agencyList.add(new CardItem("lancey"));
+        agencyList.add(new CardItem("RRCG Transport"));
+        agencyList.add(new CardItem("UBE Express"));
+        agencyList.add(new CardItem("Genesis Transport Service Inc."));
+        agencyList.add(new CardItem("Froelich Tours"));
+        agencyList.add(new CardItem("Precious Grace Transport"));
 
         // Route RecyclerView setup with click listener to open Map & Schedule Detail view
         RecyclerView rvRoutesList = findViewById(R.id.rvRoutesList);
@@ -313,6 +312,19 @@ public class MainActivity extends AppCompatActivity {
             routes.add(new RouteItem("TriNoma to Clark Airport", "250 pesos, 200 pesos student/pwd", "ETA: 90-120 minutes", "Next trip: 6:00 PM"));
             routes.add(new RouteItem("TriNoma to SM Fairview", "45 pesos, 36 pesos student/pwd", "ETA: 30-40 minutes", "Next trip: 5:30 PM"));
             routes.add(new RouteItem("TriNoma to Malolos", "130 pesos, 104 pesos student/pwd", "ETA: 60-75 minutes", "Next trip: 6:15 PM"));
+        } else if (title.contains("RRCG")) {
+            routes.add(new RouteItem("Alabang Town Center to Greenbelt 1", "100 pesos, 80 pesos student/pwd", "ETA: 30-40 minutes", "Next trip: 5:30 PM"));
+            routes.add(new RouteItem("Cainta to Greenbelt 1", "110 pesos, 88 pesos student/pwd", "ETA: 45-60 minutes", "Next trip: 6:00 PM"));
+        } else if (title.contains("UBE")) {
+            routes.add(new RouteItem("NAIA Terminal 3 to Robinsons Galleria", "150 pesos, 120 pesos student/pwd", "ETA: 45-60 minutes", "Next trip: 5:30 PM"));
+            routes.add(new RouteItem("NAIA Terminal 3 to Victory Liner Pasay", "100 pesos, 80 pesos student/pwd", "ETA: 20-30 minutes", "Next trip: 6:00 PM"));
+        } else if (title.contains("Genesis")) {
+            routes.add(new RouteItem("TriNoma to Clark International Airport", "250 pesos, 200 pesos student/pwd", "ETA: 90-120 minutes", "Next trip: 6:00 PM"));
+            routes.add(new RouteItem("Resorts World Manila to Clark Airport", "280 pesos, 224 pesos student/pwd", "ETA: 100-130 minutes", "Next trip: 6:30 PM"));
+        } else if (title.contains("Froelich")) {
+            routes.add(new RouteItem("SM North EDSA to SM Megamall", "60 pesos, 48 pesos student/pwd", "ETA: 30-45 minutes", "Next trip: 5:30 PM"));
+        } else if (title.contains("Precious Grace")) {
+            routes.add(new RouteItem("Santa Maria, Bulacan to TriNoma", "90 pesos, 72 pesos student/pwd", "ETA: 45-60 minutes", "Next trip: 5:30 PM"));
         } else {
             routes.add(new RouteItem("Alabang Town Center to Greenbelt 1", "100 pesos, 80 pesos student/pwd", "ETA: 30-40 minutes", "Next trip: 5:30 PM"));
             routes.add(new RouteItem("Express Route 2", "120 pesos, 96 pesos student/pwd", "ETA: 40-50 minutes", "Next trip: 5:45 PM"));
