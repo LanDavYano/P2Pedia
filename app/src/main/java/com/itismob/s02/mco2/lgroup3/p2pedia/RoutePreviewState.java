@@ -50,11 +50,12 @@ public class RoutePreviewState {
         state.putString("cost", route.getRouteCost());
         state.putString("eta", route.getEta());
         state.putString("next", route.getNextTrip());
+        state.putString("operator", route.getOperator());
         return state;
     }
 
     public static RouteItem readRoute(Bundle state) {
         return new RouteItem(state.getString("name"), state.getString("cost"),
-                state.getString("eta"), state.getString("next"));
+                state.getString("eta"), state.getString("next"), state.getString("operator"));
     }
 }

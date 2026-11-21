@@ -59,6 +59,7 @@ public class SelectedRouteSection {
         setText(R.id.tvMapRouteTitle, item.getRouteName().replace(" to ", " → "));
         setText(R.id.tvRouteOrigin, endpoints[0]);
         setText(R.id.tvRouteDestination, endpoints[1]);
+        setText(R.id.tvRouteOperator, item.getOperator());
         setText(R.id.tvSelectedEta, item.getEta());
         setText(R.id.tvSelectedNextTrip, item.getNextTrip());
         bindFares();
