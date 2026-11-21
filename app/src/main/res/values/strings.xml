@@ -28,4 +28,6 @@
     <string name="home_saved_routes">Saved Routes</string>
     <string name="home_top_terminals">Top Terminals</string>
     <string name="home_search_button">Search Routes</string>
+    <string name="home_advisories_header">Service Advisories (%1$d)</string>
+    <string name="home_advisory_icon_desc">Service advisory</string>
 </resources>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="10dp"
+    app:cardBackgroundColor="@color/p2p_background"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/p2p_border"
+    app:strokeWidth="1dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="104dp"
+        android:padding="14dp">
+
+        <FrameLayout
+            android:id="@+id/badgeAdvisoryIcon"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_avatar"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/home_advisory_icon_desc"
+                android:src="@drawable/ic_info"
+                app:tint="@color/p2p_primary" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/tvAdvisorySource"
+            style="@style/P2P.Text.Label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/p2p_success"
+            app:layout_constraintEnd_toStartOf="@id/btnDismissAdvisory"
+            app:layout_constraintStart_toEndOf="@id/badgeAdvisoryIcon"
+            app:layout_constraintTop_toTopOf="@id/badgeAdvisoryIcon"
+            tools:text="DOTr / LTFRB Advisory" />
+
+        <TextView
+            android:id="@+id/tvAdvisoryTime"
+            style="@style/P2P.Text.Caption"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginEnd="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            app:layout_constraintEnd_toStartOf="@id/btnDismissAdvisory"
+            app:layout_constraintStart_toEndOf="@id/badgeAdvisoryIcon"
+            app:layout_constraintTop_toBottomOf="@id/tvAdvisorySource"
+            tools:text="Nov 21, 2026 at 08:00" />
+
+        <ImageButton
+            android:id="@+id/btnDismissAdvisory"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_close_announcement"
+            android:src="@drawable/ic_close"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="@color/p2p_icon" />
+
+        <TextView
+            android:id="@+id/tvAdvisoryTitle"
+            style="@style/P2P.Text.RowTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:lineSpacingMultiplier="1.15"
+            android:maxLines="2"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/badgeAdvisoryIcon"
+            app:layout_constraintTop_toBottomOf="@id/tvAdvisoryTime"
+            tools:text="[Advisories] Regular Weekday P2P Schedules Active Today" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</com.google.android.material.card.MaterialCardView>
