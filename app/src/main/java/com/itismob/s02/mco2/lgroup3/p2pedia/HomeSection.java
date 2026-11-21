@@ -1,25 +1,28 @@
 package com.itismob.s02.mco2.lgroup3.p2pedia;
 
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import android.content.Context;
-import android.view.inputmethod.InputMethodManager;
-import com.google.android.material.button.MaterialButton;
-
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
@@ -37,7 +40,15 @@ public class HomeSection {
 
     private final AutoCompleteTextView actvFrom;
     private final AutoCompleteTextView actvTo;
-    private final MaterialCardView cardAnnouncement;
+
+    private final LinearLayout sectionAdvisories;
+    private final TextView tvAdvisoriesHeader;
+    private final LinearLayout layoutAdvisoryDots;
+    private final List<AdvisoryItem> allAdvisories;
+    private final List<AdvisoryItem> visibleAdvisories;
+    private AdvisoryAdapter advisoryAdapter;
+    private int currentAdvisoryIndex = 0;
+
     private final SavedRouteAdapter savedAdapter;
     private final View savedEmptyHint;
 
@@ -50,15 +61,21 @@ public class HomeSection {
         this.actvTo = root.findViewById(R.id.actvTo);
         View btnSwap = root.findViewById(R.id.btnSwapLocations);
         MaterialButton btnSearchRoutes = root.findViewById(R.id.btnSearchRoutes);
-        this.cardAnnouncement = root.findViewById(R.id.cardAnnouncement);
-        ImageButton btnCloseAnnouncement = root.findViewById(R.id.btnCloseAnnouncement);
+
+        this.sectionAdvisories = root.findViewById(R.id.sectionAdvisories);
+        this.tvAdvisoriesHeader = root.findViewById(R.id.tvAdvisoriesHeader);
+        RecyclerView rvAdvisories = root.findViewById(R.id.rvHomeAdvisories);
+        this.layoutAdvisoryDots = root.findViewById(R.id.layoutAdvisoryDots);
+
         RecyclerView rvSavedRoutes = root.findViewById(R.id.rvHomeSavedRoutes);
         RecyclerView rvTopTerminals = root.findViewById(R.id.rvHomeTopTerminals);
 
         setupSearchInputs(btnSwap, btnSearchRoutes);
 
-        btnCloseAnnouncement.setOnClickListener(v -> cardAnnouncement.setVisibility(View.GONE));
-        btnNotifications.setOnClickListener(v -> showNotificationsDialog());
+        this.allAdvisories = getSampleAdvisories();
+        this.visibleAdvisories = new ArrayList<>(allAdvisories);
+        setupAdvisoriesCarousel(rvAdvisories);
+        btnNotifications.setOnClickListener(v -> showAdvisoriesInboxDialog());
 
         rvSavedRoutes.setLayoutManager(new GridLayoutManager(activity, 2));
         savedEmptyHint = root.findViewById(R.id.tvHomeSavedEmpty);
@@ -76,6 +93,137 @@ public class HomeSection {
             }
         });
         rvTopTerminals.setAdapter(terminalAdapter);
+    }
+
+    private void setupAdvisoriesCarousel(RecyclerView rvAdvisories) {
+        LinearLayoutManager layoutManager = new LinearLayoutManager(
+                activity,
+                LinearLayoutManager.HORIZONTAL,
+                false
+        );
+        rvAdvisories.setLayoutManager(layoutManager);
+
+        PagerSnapHelper snapHelper = new PagerSnapHelper();
+        snapHelper.attachToRecyclerView(rvAdvisories);
+
+        advisoryAdapter = new AdvisoryAdapter(visibleAdvisories, new AdvisoryAdapter.OnAdvisoryActionListener() {
+            @Override
+            public void onAdvisoryClick(AdvisoryItem item) {
+                new MaterialAlertDialogBuilder(activity)
+                        .setTitle(item.getSource())
+                        .setMessage(item.getTimestamp() + "\n\n" + item.getTitle() + "\n\n" + item.getDetails())
+                        .setPositiveButton("Close", null)
+                        .show();
+            }
+
+            @Override
+            public void onDismissAdvisory(int position) {
+                visibleAdvisories.remove(position);
+                advisoryAdapter.notifyItemRemoved(position);
+
+                if (visibleAdvisories.isEmpty()) {
+                    sectionAdvisories.setVisibility(View.GONE);
+                } else {
+                    if (currentAdvisoryIndex >= visibleAdvisories.size()) {
+                        currentAdvisoryIndex = visibleAdvisories.size() - 1;
+                    }
+                    refreshAdvisoriesHeaderAndDots();
+                }
+            }
+        });
+        rvAdvisories.setAdapter(advisoryAdapter);
+
+        rvAdvisories.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    View snappedView = snapHelper.findSnapView(layoutManager);
+                    if (snappedView != null) {
+                        int pos = layoutManager.getPosition(snappedView);
+                        if (pos != RecyclerView.NO_POSITION && pos != currentAdvisoryIndex) {
+                            currentAdvisoryIndex = pos;
+                            updateDotsIndicator(currentAdvisoryIndex);
+                        }
+                    }
+                }
+            }
+        });
+
+        refreshAdvisoriesHeaderAndDots();
+    }
+
+    private void refreshAdvisoriesHeaderAndDots() {
+        tvAdvisoriesHeader.setText(activity.getString(R.string.home_advisories_header, visibleAdvisories.size()));
+        updateDotsIndicator(currentAdvisoryIndex);
+    }
+
+    private void updateDotsIndicator(int activeIndex) {
+        layoutAdvisoryDots.removeAllViews();
+        int count = visibleAdvisories.size();
+        if (count <= 1) {
+            layoutAdvisoryDots.setVisibility(View.GONE);
+            return;
+        }
+        layoutAdvisoryDots.setVisibility(View.VISIBLE);
+
+        int activeWidth = dpToPx(18);
+        int dotSize = dpToPx(6);
+        int margin = dpToPx(3);
+        int activeColor = ContextCompat.getColor(activity, R.color.p2p_primary);
+        int inactiveColor = ContextCompat.getColor(activity, R.color.p2p_border);
+
+        for (int i = 0; i < count; i++) {
+            View dot = new View(activity);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    i == activeIndex ? activeWidth : dotSize,
+                    dotSize
+            );
+            params.setMargins(margin, 0, margin, 0);
+            dot.setLayoutParams(params);
+
+            GradientDrawable shape = new GradientDrawable();
+            shape.setShape(GradientDrawable.RECTANGLE);
+            shape.setCornerRadius(dotSize / 2f);
+            shape.setColor(i == activeIndex ? activeColor : inactiveColor);
+            dot.setBackground(shape);
+
+            layoutAdvisoryDots.addView(dot);
+        }
+    }
+
+    private void showAdvisoriesInboxDialog() {
+        StringBuilder message = new StringBuilder();
+        for (int i = 0; i < allAdvisories.size(); i++) {
+            AdvisoryItem item = allAdvisories.get(i);
+            message.append("• ").append(item.getSource())
+                    .append(" (").append(item.getTimestamp()).append(")\n")
+                    .append(item.getDetails());
+            if (i < allAdvisories.size() - 1) {
+                message.append("\n\n");
+            }
+        }
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+                .setTitle("Service Advisories (" + allAdvisories.size() + ")")
+                .setMessage(message.toString())
+                .setPositiveButton("Close", null);
+
+        if (visibleAdvisories.size() < allAdvisories.size()) {
+            builder.setNeutralButton("Restore Banners", (dialog, which) -> {
+                int oldSize = visibleAdvisories.size();
+                visibleAdvisories.clear();
+                if (oldSize > 0) {
+                    advisoryAdapter.notifyItemRangeRemoved(0, oldSize);
+                }
+                visibleAdvisories.addAll(allAdvisories);
+                advisoryAdapter.notifyItemRangeInserted(0, visibleAdvisories.size());
+                currentAdvisoryIndex = 0;
+                sectionAdvisories.setVisibility(View.VISIBLE);
+                refreshAdvisoriesHeaderAndDots();
+            });
+        }
+
+        builder.show();
     }
 
     private void setupSearchInputs(View btnSwap, MaterialButton btnSearchRoutes) {
@@ -162,19 +310,36 @@ public class HomeSection {
         }
     }
 
-    private void showNotificationsDialog() {
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle("Service Advisories")
-                .setMessage("• DOTr / LTFRB: Regular weekday P2P schedules are active today.\n\n• One Ayala & PITX: Beep Card or cash accepted at boarding bays.")
-                .setPositiveButton("Close", null)
-                .setNeutralButton("Show Banner", (dialog, which) ->
-                        cardAnnouncement.setVisibility(View.VISIBLE))
-                .show();
+    private int dpToPx(int dp) {
+        return Math.round(dp * activity.getResources().getDisplayMetrics().density);
     }
 
     public void updateSavedRoutes(List<RouteItem> routes) {
         savedAdapter.updateData(new ArrayList<>(routes.subList(0, Math.min(3, routes.size()))));
         savedEmptyHint.setVisibility(routes.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private List<AdvisoryItem> getSampleAdvisories() {
+        List<AdvisoryItem> list = new ArrayList<>();
+        list.add(new AdvisoryItem(
+                "DOTr / LTFRB Advisory",
+                "Nov 21, 2026 at 08:00",
+                "[Advisories] Regular Weekday P2P Schedules Active Today",
+                "All P2P bus operations follow regular schedules today. Please arrive 10 minutes before departure."
+        ));
+        list.add(new AdvisoryItem(
+                "One Ayala & PITX Terminal",
+                "Nov 21, 2026 at 07:30",
+                "[Payment] Beep Card & Cash Accepted at Boarding Bays",
+                "Ensure your Beep Card has sufficient balance prior to queuing at One Ayala and PITX loading bays."
+        ));
+        list.add(new AdvisoryItem(
+                "MMDA Traffic Bulletin",
+                "Nov 21, 2026 at 06:45",
+                "[Traffic] Moderate Build-Up Along EDSA Southbound",
+                "Expect an additional 10–15 minutes travel time for Ayala and Alabang bound trips during peak hours."
+        ));
+        return list;
     }
 
     private List<CardItem> getSampleTopTerminals() {
