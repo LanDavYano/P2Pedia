@@ -2,20 +2,26 @@ package com.itismob.s02.mco2.lgroup3.p2pedia;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.BaseAdapter;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -27,6 +33,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class HomeSection {
 
@@ -40,6 +47,19 @@ public class HomeSection {
 
     private final AutoCompleteTextView actvFrom;
     private final AutoCompleteTextView actvTo;
+    private ListPopupWindow fromPopup;
+    private ListPopupWindow toPopup;
+
+    private final GeocodingHelper geocodingHelper;
+    private final RouteSearchHelper routeSearchHelper;
+    private final Handler debounceHandler = new Handler(Looper.getMainLooper());
+    private final AtomicInteger fromRequestSeq = new AtomicInteger(0);
+    private final AtomicInteger toRequestSeq = new AtomicInteger(0);
+    private Runnable pendingFromSearch;
+    private Runnable pendingToSearch;
+    private GeocodedPlace selectedFromPlace;
+    private GeocodedPlace selectedToPlace;
+    private boolean suppressTextWatcher = false;
 
     private final LinearLayout sectionAdvisories;
     private final TextView tvAdvisoriesHeader;
@@ -55,6 +75,8 @@ public class HomeSection {
     public HomeSection(AppCompatActivity activity, View root, OnHomeNavigationListener listener) {
         this.activity = activity;
         this.navigationListener = listener;
+        this.geocodingHelper = new GeocodingHelper();
+        this.routeSearchHelper = new RouteSearchHelper(activity, geocodingHelper);
 
         ImageButton btnNotifications = root.findViewById(R.id.btnHomeNotifications);
         this.actvFrom = root.findViewById(R.id.actvFrom);
@@ -93,6 +115,312 @@ public class HomeSection {
             }
         });
         rvTopTerminals.setAdapter(terminalAdapter);
+    }
+
+    private void setupSearchInputs(View btnSwap, MaterialButton btnSearchRoutes) {
+        actvFrom.setAdapter(null);
+        actvTo.setAdapter(null);
+
+        PlaceSuggestionAdapter fromAdapter = new PlaceSuggestionAdapter(activity);
+        PlaceSuggestionAdapter toAdapter = new PlaceSuggestionAdapter(activity);
+
+        List<GeocodedPlace> initialTerminals = routeSearchHelper.getTerminalSuggestions("");
+        fromAdapter.setSuggestions(initialTerminals);
+        toAdapter.setSuggestions(initialTerminals);
+
+        fromPopup = createSuggestionPopup(actvFrom, fromAdapter);
+        toPopup = createSuggestionPopup(actvTo, toAdapter);
+
+        routeSearchHelper.loadTerminalsAsync(terminals -> {
+            if (actvFrom.getText().toString().trim().isEmpty()) {
+                fromAdapter.setSuggestions(routeSearchHelper.getTerminalSuggestions(""));
+            }
+            if (actvTo.getText().toString().trim().isEmpty()) {
+                toAdapter.setSuggestions(routeSearchHelper.getTerminalSuggestions(""));
+            }
+        });
+
+        fromPopup.setOnItemClickListener((parent, view, position, id) -> {
+            if (pendingFromSearch != null) debounceHandler.removeCallbacks(pendingFromSearch);
+            fromRequestSeq.incrementAndGet();
+
+            GeocodedPlace clicked = fromAdapter.getItem(position);
+            if (clicked != null) {
+                selectedFromPlace = clicked;
+                setFieldTextSilently(actvFrom, clicked.getTitle());
+            }
+            fromPopup.dismiss();
+        });
+
+        toPopup.setOnItemClickListener((parent, view, position, id) -> {
+            if (pendingToSearch != null) debounceHandler.removeCallbacks(pendingToSearch);
+            toRequestSeq.incrementAndGet();
+
+            GeocodedPlace clicked = toAdapter.getItem(position);
+            if (clicked != null) {
+                selectedToPlace = clicked;
+                setFieldTextSilently(actvTo, clicked.getTitle());
+            }
+            toPopup.dismiss();
+        });
+
+        setupFieldPopupTriggers(actvFrom, fromAdapter, fromPopup, toPopup);
+        setupFieldPopupTriggers(actvTo, toAdapter, toPopup, fromPopup);
+
+        attachAutocompleteWatcher(actvFrom, fromAdapter, fromPopup, true);
+        attachAutocompleteWatcher(actvTo, toAdapter, toPopup, false);
+
+        btnSwap.setOnClickListener(v -> {
+            fromPopup.dismiss();
+            toPopup.dismiss();
+
+            String fromText = actvFrom.getText().toString();
+            String toText = actvTo.getText().toString();
+            GeocodedPlace tempPlace = selectedFromPlace;
+            selectedFromPlace = selectedToPlace;
+            selectedToPlace = tempPlace;
+
+            setFieldTextSilently(actvFrom, toText);
+            setFieldTextSilently(actvTo, fromText);
+        });
+
+        btnSearchRoutes.setOnClickListener(v -> triggerRouteSearch(btnSearchRoutes));
+
+        actvTo.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                triggerRouteSearch(btnSearchRoutes);
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private ListPopupWindow createSuggestionPopup(AutoCompleteTextView field, PlaceSuggestionAdapter adapter) {
+        ListPopupWindow popup = new ListPopupWindow(activity);
+        popup.setAdapter(adapter);
+        View anchor = field.getParent() instanceof View ? (View) field.getParent() : field;
+        popup.setAnchorView(anchor);
+        popup.setModal(false);
+        popup.setInputMethodMode(ListPopupWindow.INPUT_METHOD_NEEDED);
+        popup.setHeight(ListPopupWindow.WRAP_CONTENT);
+        return popup;
+    }
+
+    private void setupFieldPopupTriggers(
+            AutoCompleteTextView field,
+            PlaceSuggestionAdapter adapter,
+            ListPopupWindow ownPopup,
+            ListPopupWindow otherPopup
+    ) {
+        Runnable showPopup = () -> {
+            if (!field.isAttachedToWindow()) return;
+            otherPopup.dismiss();
+            String query = field.getText().toString().trim();
+            if (query.isEmpty()) {
+                adapter.setSuggestions(routeSearchHelper.getTerminalSuggestions(""));
+            }
+            if (adapter.getCount() > 0 && !ownPopup.isShowing()) {
+                ownPopup.show();
+            }
+        };
+
+        field.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                field.post(showPopup);
+            } else {
+                field.postDelayed(() -> {
+                    if (!field.hasFocus()) {
+                        ownPopup.dismiss();
+                    }
+                }, 150);
+            }
+        });
+
+        field.setOnClickListener(v -> field.post(showPopup));
+    }
+
+    private void attachAutocompleteWatcher(
+            AutoCompleteTextView field,
+            PlaceSuggestionAdapter adapter,
+            ListPopupWindow popup,
+            boolean isOrigin
+    ) {
+        field.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (suppressTextWatcher) return;
+
+                if (isOrigin) {
+                    selectedFromPlace = null;
+                    if (pendingFromSearch != null) debounceHandler.removeCallbacks(pendingFromSearch);
+                } else {
+                    selectedToPlace = null;
+                    if (pendingToSearch != null) debounceHandler.removeCallbacks(pendingToSearch);
+                }
+
+                String query = s.toString().trim();
+                List<GeocodedPlace> terminalMatches = routeSearchHelper.getTerminalSuggestions(query);
+                adapter.setSuggestions(terminalMatches);
+
+                if (field.hasFocus()) {
+                    if (!terminalMatches.isEmpty()) {
+                        if (!popup.isShowing()) popup.show();
+                    } else if (query.length() < 2) {
+                        popup.dismiss();
+                    }
+                }
+
+                if (query.length() < 2) {
+                    return;
+                }
+
+                int seq = isOrigin ? fromRequestSeq.incrementAndGet() : toRequestSeq.incrementAndGet();
+                Runnable task = () -> geocodingHelper.searchPlacesAsync(query, new GeocodingHelper.GeocodeCallback() {
+                    @Override
+                    public void onResults(List<GeocodedPlace> places) {
+                        int latestSeq = isOrigin ? fromRequestSeq.get() : toRequestSeq.get();
+                        if (seq != latestSeq) return;
+
+                        if (places.isEmpty() && query.length() == 2 && !terminalMatches.isEmpty()) {
+                            String fallbackQuery = terminalMatches.get(0).getTitle();
+                            geocodingHelper.searchPlacesAsync(fallbackQuery, new GeocodingHelper.GeocodeCallback() {
+                                @Override
+                                public void onResults(List<GeocodedPlace> fallbackPlaces) {
+                                    int currentSeq = isOrigin ? fromRequestSeq.get() : toRequestSeq.get();
+                                    if (seq != currentSeq) return;
+                                    applyCombinedSuggestions(field, adapter, popup, terminalMatches, fallbackPlaces);
+                                }
+
+                                @Override
+                                public void onError(String message) {}
+                            });
+                            return;
+                        }
+
+                        applyCombinedSuggestions(field, adapter, popup, terminalMatches, places);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        // Keep local DirectoryDatabase terminal matches visible if offline
+                    }
+                });
+
+                if (isOrigin) {
+                    pendingFromSearch = task;
+                } else {
+                    pendingToSearch = task;
+                }
+                debounceHandler.postDelayed(task, 350);
+            }
+        });
+    }
+
+    private static void applyCombinedSuggestions(
+            AutoCompleteTextView field,
+            PlaceSuggestionAdapter adapter,
+            ListPopupWindow popup,
+            List<GeocodedPlace> terminalMatches,
+            List<GeocodedPlace> places
+    ) {
+        List<GeocodedPlace> combined = new ArrayList<>(terminalMatches);
+        for (GeocodedPlace place : places) {
+            if (!containsTitle(combined, place.getTitle())) {
+                combined.add(place);
+            }
+        }
+        adapter.setSuggestions(combined);
+        if (field.hasFocus()) {
+            if (!combined.isEmpty()) {
+                if (!popup.isShowing()) popup.show();
+            } else {
+                popup.dismiss();
+            }
+        }
+    }
+
+    private static boolean containsTitle(List<GeocodedPlace> list, String title) {
+        for (GeocodedPlace item : list) {
+            if (item.getTitle().equalsIgnoreCase(title)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void setFieldTextSilently(AutoCompleteTextView field, String text) {
+        suppressTextWatcher = true;
+        field.setText(text);
+        field.setSelection(text.length());
+        suppressTextWatcher = false;
+    }
+
+    private void triggerRouteSearch(MaterialButton btnSearchRoutes) {
+        if (fromPopup != null) fromPopup.dismiss();
+        if (toPopup != null) toPopup.dismiss();
+        hideKeyboard();
+
+        String from = actvFrom.getText().toString().trim();
+        String to = actvTo.getText().toString().trim();
+
+        if (from.isEmpty() && to.isEmpty()) {
+            Toast.makeText(activity, "Please select a From or To location.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        btnSearchRoutes.setEnabled(false);
+        routeSearchHelper.resolveSearchAsync(
+                from,
+                selectedFromPlace,
+                to,
+                selectedToPlace,
+                new RouteSearchHelper.RouteMatchCallback() {
+                    @Override
+                    public void onRouteMatched(RouteItem routeItem, String statusBanner) {
+                        btnSearchRoutes.setEnabled(true);
+                        if (statusBanner != null && !statusBanner.isEmpty()) {
+                            Toast.makeText(activity, statusBanner, Toast.LENGTH_LONG).show();
+                        }
+                        if (navigationListener != null) {
+                            navigationListener.onOpenRouteDetail(routeItem);
+                        }
+                    }
+
+                    @Override
+                    public void onTerminalMatched(String terminalName, String statusBanner) {
+                        btnSearchRoutes.setEnabled(true);
+                        if (statusBanner != null && !statusBanner.isEmpty()) {
+                            Toast.makeText(activity, statusBanner, Toast.LENGTH_LONG).show();
+                        }
+                        if (navigationListener != null) {
+                            navigationListener.onOpenTerminalRoutes(terminalName);
+                        }
+                    }
+
+                    @Override
+                    public void onNoMatch(String message) {
+                        btnSearchRoutes.setEnabled(true);
+                        Toast.makeText(activity, message, Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+    }
+
+    private void hideKeyboard() {
+        View focused = activity.getCurrentFocus();
+        if (focused != null) {
+            InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+            focused.clearFocus();
+        }
     }
 
     private void setupAdvisoriesCarousel(RecyclerView rvAdvisories) {
@@ -226,90 +554,6 @@ public class HomeSection {
         builder.show();
     }
 
-    private void setupSearchInputs(View btnSwap, MaterialButton btnSearchRoutes) {
-        String[] locations = {
-                "Alabang Town Center",
-                "Araneta City Bus Port (Cubao)",
-                "BGC (Market Market)",
-                "Clark Airport",
-                "Greenbelt 1",
-                "One Ayala",
-                "Parañaque Integrated Terminal Exchange (PITX)",
-                "Santa Rosa (Nuvali)",
-                "SM North EDSA Bus Terminal",
-                "TriNoma"
-        };
-
-        ArrayAdapter<String> locationAdapter = new ArrayAdapter<>(
-                activity,
-                android.R.layout.simple_dropdown_item_1line,
-                locations
-        );
-        actvFrom.setAdapter(locationAdapter);
-        actvTo.setAdapter(locationAdapter);
-
-        // Show options immediately when tapped
-        actvFrom.setOnClickListener(v -> actvFrom.showDropDown());
-        actvTo.setOnClickListener(v -> actvTo.showDropDown());
-
-        btnSwap.setOnClickListener(v -> {
-            String fromText = actvFrom.getText().toString();
-            String toText = actvTo.getText().toString();
-            actvFrom.setText(toText, false);
-            actvTo.setText(fromText, false);
-        });
-
-        btnSearchRoutes.setOnClickListener(v -> triggerRouteSearch());
-
-        actvTo.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                triggerRouteSearch();
-                return true;
-            }
-            return false;
-        });
-    }
-
-    private void triggerRouteSearch() {
-        hideKeyboard();
-
-        String from = actvFrom.getText().toString().trim();
-        String to = actvTo.getText().toString().trim();
-
-        if (from.isEmpty() && to.isEmpty()) {
-            Toast.makeText(activity, "Please select a From or To location.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (!from.isEmpty() && !to.isEmpty()) {
-            RouteItem searchedRoute = new RouteItem(
-                    from + " to " + to,
-                    "₱110",
-                    "ETA: 35-45 mins",
-                    "Next: 6:00 pm"
-            );
-            if (navigationListener != null) {
-                navigationListener.onOpenRouteDetail(searchedRoute);
-            }
-        } else {
-            String terminalQuery = !from.isEmpty() ? from : to;
-            if (navigationListener != null) {
-                navigationListener.onOpenTerminalRoutes(terminalQuery);
-            }
-        }
-    }
-
-    private void hideKeyboard() {
-        View focused = activity.getCurrentFocus();
-        if (focused != null) {
-            InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
-            }
-            focused.clearFocus();
-        }
-    }
-
     private int dpToPx(int dp) {
         return Math.round(dp * activity.getResources().getDisplayMetrics().density);
     }
@@ -349,6 +593,59 @@ public class HomeSection {
         list.add(new CardItem("TriNoma"));
         list.add(new CardItem("Araneta City"));
         return list;
+    }
+
+    private static final class PlaceSuggestionAdapter extends BaseAdapter {
+        private final LayoutInflater inflater;
+        private final List<GeocodedPlace> items = new ArrayList<>();
+
+        PlaceSuggestionAdapter(@NonNull Context context) {
+            this.inflater = LayoutInflater.from(context);
+        }
+
+        void setSuggestions(List<GeocodedPlace> newItems) {
+            items.clear();
+            if (newItems != null) {
+                items.addAll(newItems);
+            }
+            notifyDataSetChanged();
+        }
+
+        @Override
+        public int getCount() {
+            return items.size();
+        }
+
+        @Nullable
+        @Override
+        public GeocodedPlace getItem(int position) {
+            if (position < 0 || position >= items.size()) {
+                return null;
+            }
+            return items.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @NonNull
+        @Override
+        public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+            View row = convertView != null
+                    ? convertView
+                    : inflater.inflate(android.R.layout.simple_list_item_2, parent, false);
+
+            GeocodedPlace place = getItem(position);
+            if (place != null) {
+                TextView line1 = row.findViewById(android.R.id.text1);
+                TextView line2 = row.findViewById(android.R.id.text2);
+                line1.setText(place.isTerminal() ? "🚌 " + place.getTitle() : "📍 " + place.getTitle());
+                line2.setText(place.getSubtitle());
+            }
+            return row;
+        }
     }
 
     private static class TopTerminalAdapter extends RecyclerView.Adapter<TopTerminalAdapter.ViewHolder> {
