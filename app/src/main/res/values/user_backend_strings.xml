@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Messages for the user database (UserDatabase / UserManager) -->
+<!-- Messages for the user database (UserDatabase / UserManager) and the emailed reset code (EmailJS) -->
 <resources>
     <string name="error_email_taken">That email is already used by another account</string>
     <string name="error_code_expired">That code has expired. Tap Resend code to get a new one.</string>
     <string name="error_code_too_many">Too many wrong tries. Tap Resend code to get a new one.</string>
     <string name="error_reset_expired">Your reset session expired. Please request a new code.</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
+
+    <string name="reset_code_sending">Sending a 6-digit code to %1$s…</string>
+    <string name="reset_code_not_sent">We couldn’t send a code to %1$s.</string>
+    <string name="error_email_send_failed">The email couldn’t be sent. Check your connection, then tap Resend code.</string>
 </resources>

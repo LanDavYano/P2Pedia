@@ -6,7 +6,6 @@ import android.os.CountDownTimer;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,15 +15,15 @@ import com.google.android.material.button.MaterialButton;
 import java.util.Locale;
 
 /*
- * Enter the 6-digit reset code sent by ForgotPasswordActivity.
- * The code is checked against UserDatabase: it expires in 10 minutes, can be used once,
- * and allows 5 wrong tries. A correct code gives a one-time token for NewPasswordActivity.
+ * Emails the 6-digit reset code (EmailJS), then checks what the user types against UserDatabase:
+ * the code expires in 10 minutes, can be used once, and allows 5 wrong tries.
+ * A correct code gives a one-time token for NewPasswordActivity.
  */
 public class ResetCodeActivity extends AppCompatActivity {
 
     public static final String DESTINATION_KEY = "DESTINATION_KEY";
-    public static final String METHOD_KEY = "METHOD_KEY";
 
+    private static final String KEY_CODE_SENT = "code_sent";
     private static final long RESEND_WAIT_MS = 45_000;
 
     private TextView tvCodeSubtitle, tvCodeError, tvResend, tvSwitchMethod;
@@ -33,8 +32,8 @@ public class ResetCodeActivity extends AppCompatActivity {
     private OtpInputHelper otpInput;
 
     private UserManager userManager;
-    private String username;
-    private String method;
+    private String username, destination;
+    private boolean codeSent = false;
     private CountDownTimer resendTimer;
 
     @Override
@@ -49,11 +48,7 @@ public class ResetCodeActivity extends AppCompatActivity {
         // Data from ForgotPasswordActivity
         Intent intent = getIntent();
         this.username = intent.getStringExtra(LoginActivity.USERNAME_KEY);
-        this.method = intent.getStringExtra(METHOD_KEY);
-        if (this.method == null) {
-            this.method = ForgotPasswordActivity.METHOD_SMS;
-        }
-        String destination = intent.getStringExtra(DESTINATION_KEY);
+        this.destination = intent.getStringExtra(DESTINATION_KEY);
 
         // Instantiate the views
         this.tvCodeSubtitle = findViewById(R.id.tvCodeSubtitle);
@@ -64,14 +59,59 @@ public class ResetCodeActivity extends AppCompatActivity {
         this.btnBack = findViewById(R.id.btnBack);
         this.otpInput = new OtpInputHelper(findViewById(R.id.layoutOtp));
 
-        tvCodeSubtitle.setText(getString(R.string.reset_code_subtitle, destination));
-
         btnVerifyCode.setOnClickListener(v -> verifyCode());
-        tvResend.setOnClickListener(v -> resendCode());
-        tvSwitchMethod.setOnClickListener(v -> finish()); // back to choose SMS / Email
+        tvResend.setOnClickListener(v -> sendCode());
+        tvSwitchMethod.setOnClickListener(v -> finish()); // "Wrong account? Go back"
         btnBack.setOnClickListener(v -> finish());
 
-        startResendTimer();
+        if (savedInstanceState == null) {
+            sendCode();                                     // first time on this screen: email the code
+        } else if (savedInstanceState.getBoolean(KEY_CODE_SENT)) {
+            codeSent = true;                                // screen rotated: keep the code already sent
+            showCodeSent();
+            allowResendNow();
+        } else {
+            allowResendNow();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(KEY_CODE_SENT, codeSent);
+    }
+
+    // Emails a new code (it replaces any earlier one)
+    private void sendCode() {
+        codeSent = false;
+        tvCodeSubtitle.setText(getString(R.string.reset_code_sending, destination));
+        tvCodeError.setVisibility(View.GONE);
+        tvResend.setEnabled(false);
+        btnVerifyCode.setEnabled(false);
+        otpInput.clear();
+
+        userManager.sendEmailResetCode(username, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (result.isSuccess()) {
+                codeSent = true;
+                showCodeSent();
+                startResendTimer();
+            } else if (result.getStatus() == AuthResult.Status.SEND_FAILED) {
+                tvCodeSubtitle.setText(getString(R.string.reset_code_not_sent, destination));
+                showError(getString(R.string.error_email_send_failed));
+                allowResendNow();
+            } else {
+                showError(getString(R.string.error_generic));
+                allowResendNow();
+            }
+        });
+    }
+
+    private void showCodeSent() {
+        tvCodeSubtitle.setText(getString(R.string.reset_code_subtitle, destination));
+        btnVerifyCode.setEnabled(true);
         otpInput.focusFirst();
     }
 
@@ -113,26 +153,6 @@ public class ResetCodeActivity extends AppCompatActivity {
         });
     }
 
-    private void resendCode() {
-        tvResend.setEnabled(false);
-        // A new code replaces the old one in the database
-        userManager.requestPasswordReset(username, method, result -> {
-            if (isFinishing() || isDestroyed()) {
-                return;
-            }
-            if (!result.isSuccess()) {
-                tvResend.setEnabled(true);
-                showError(getString(R.string.error_generic));
-                return;
-            }
-            // TODO (Firebase): send a real SMS/email
-            Toast.makeText(this, getString(R.string.demo_code_toast, result.getValue()), Toast.LENGTH_LONG).show();
-            tvCodeError.setVisibility(View.GONE);
-            otpInput.clear();
-            startResendTimer();
-        });
-    }
-
     private void startResendTimer() {
         tvResend.setEnabled(false);
         if (resendTimer != null) {
@@ -154,7 +174,7 @@ public class ResetCodeActivity extends AppCompatActivity {
         }.start();
     }
 
-    // The old code can no longer be used, so let the user ask for a new one without waiting
+    // Let the user ask for a new code right away
     private void allowResendNow() {
         if (resendTimer != null) {
             resendTimer.cancel();

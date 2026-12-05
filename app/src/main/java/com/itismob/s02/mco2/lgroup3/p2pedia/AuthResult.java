@@ -2,7 +2,7 @@ package com.itismob.s02.mco2.lgroup3.p2pedia;
 
 /**
  * What a UserManager / UserDatabase account call returned: a status, plus the user and,
- * for password reset, the 6-digit code or the one-time reset token it produced.
+ * for password reset, the one-time reset token it produced.
  */
 public final class AuthResult {
 
@@ -16,6 +16,7 @@ public final class AuthResult {
         CODE_WRONG,             // reset code does not match
         CODE_EXPIRED,           // reset code / reset token expired, used, or never requested
         TOO_MANY_ATTEMPTS,      // 5 wrong reset codes in a row
+        SEND_FAILED,            // the reset email could not be sent (no internet, EmailJS not set up)
         ERROR                   // database problem
     }
 
@@ -37,6 +38,6 @@ public final class AuthResult {
     public Status getStatus() { return status; }
     public User getUser() { return user; }
 
-    /** The reset code (requestPasswordReset) or reset token (verifyResetCode); null otherwise. */
+    /** The one-time reset token (verifyResetCode); inside UserDatabase also the 6-digit code; null otherwise. */
     public String getValue() { return value; }
 }

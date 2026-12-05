@@ -330,6 +330,11 @@ public final class UserDatabase extends SQLiteOpenHelper {
         return AuthResult.success(getUser(normalized), token);
     }
 
+    /** Removes a reset code that could not be delivered, so nobody can use it. */
+    @WorkerThread public void cancelReset(String username) {
+        getWritableDatabase().delete("password_resets", "username = ?", new String[]{normalizeUsername(username)});
+    }
+
     /**
      * Sets the new password using the token from verifyResetCode, then logs the account out
      * everywhere. SUCCESS, or CODE_EXPIRED when the token is wrong, used or expired.

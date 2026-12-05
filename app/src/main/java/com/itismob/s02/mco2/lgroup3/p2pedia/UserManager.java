@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.util.Patterns;
 
 import java.util.concurrent.ExecutorService;
@@ -20,7 +21,7 @@ import java.util.concurrent.Executors;
  *       });
  *
  * This device only keeps the session token (SharedPreferences "p2pedia_session").
- * The accounts, sessions and reset codes are in UserDatabase.
+ * The accounts, sessions and reset codes are in UserDatabase. Reset codes are emailed by EmailCodeSender.
  */
 public class UserManager {
 
@@ -54,6 +55,7 @@ public class UserManager {
 
     private final UserDatabase database;
     private final SharedPreferences sessionPrefs;
+    private final EmailCodeSender emailSender = new EmailCodeSender();
 
     public UserManager(Context context) {
         Context appContext = context.getApplicationContext();
@@ -165,9 +167,25 @@ public class UserManager {
 
     /* -------------------------------- Forgot password -------------------------------- */
 
-    // SUCCESS with the user and the 6-digit code in getValue(), or USER_NOT_FOUND
-    public void requestPasswordReset(String username, String method, ResultCallback callback) {
-        runAsync(() -> database.createResetCode(username, method), callback);
+    // Saves a new 6-digit code (hashed, 10 minutes) and emails it to the account's email through EmailJS.
+    // SUCCESS (the code is NOT given to the screen), USER_NOT_FOUND or SEND_FAILED.
+    public void sendEmailResetCode(String username, ResultCallback callback) {
+        runAsync(() -> {
+            AuthResult created = database.createResetCode(username, UserDatabase.METHOD_EMAIL);
+            if (!created.isSuccess()) {
+                return created;
+            }
+            User user = created.getUser();
+            try {
+                emailSender.sendResetCode(user.getEmail(), user.getFullName(), created.getValue(),
+                        (int) (UserDatabase.RESET_CODE_MS / 60000));
+            } catch (Exception e) {
+                Log.w("UserManager", "Reset email not sent", e);
+                database.cancelReset(user.getUsername()); // a code nobody received cannot be used
+                return AuthResult.failure(AuthResult.Status.SEND_FAILED);
+            }
+            return AuthResult.success(user);
+        }, callback);
     }
 
     // SUCCESS with the reset token in getValue(), or CODE_WRONG / CODE_EXPIRED / TOO_MANY_ATTEMPTS
