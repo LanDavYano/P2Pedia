@@ -16,7 +16,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
 /*
- * Register screen. On success it returns the new username to LoginActivity.
+ * Register screen. Saves the account in UserDatabase, then returns the new username to LoginActivity.
  */
 public class RegisterActivity extends AppCompatActivity {
 
@@ -84,9 +84,6 @@ public class RegisterActivity extends AppCompatActivity {
         } else if (!UserManager.isValidUsername(username)) {
             tilUsername.setError(getString(R.string.error_username_format));
             valid = false;
-        } else if (userManager.usernameExists(username)) {
-            tilUsername.setError(getString(R.string.error_username_taken));
-            valid = false;
         }
 
         if (email.isEmpty()) {
@@ -124,18 +121,35 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
+        // Save the account (the database also rejects a username or email that is already used)
         User user = new User(username, fullName, email, mobile);
-        if (!userManager.register(user, password)) {
-            tilUsername.setError(getString(R.string.error_username_taken));
-            return;
-        }
+        btnCreateAccount.setEnabled(false);
+        userManager.register(user, password, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnCreateAccount.setEnabled(true);
 
-        Toast.makeText(this, R.string.register_success, Toast.LENGTH_SHORT).show();
+            if (result.getStatus() == AuthResult.Status.USERNAME_TAKEN) {
+                tilUsername.setError(getString(R.string.error_username_taken));
+                return;
+            }
+            if (result.getStatus() == AuthResult.Status.EMAIL_TAKEN) {
+                tilEmail.setError(getString(R.string.error_email_taken));
+                return;
+            }
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
 
-        // Send the username back to LoginActivity so it is already filled in
-        Intent result = new Intent();
-        result.putExtra(LoginActivity.USERNAME_KEY, user.getUsername());
-        setResult(Activity.RESULT_OK, result);
-        finish();
+            Toast.makeText(this, R.string.register_success, Toast.LENGTH_SHORT).show();
+
+            // Send the username back to LoginActivity so it is already filled in
+            Intent data = new Intent();
+            data.putExtra(LoginActivity.USERNAME_KEY, result.getUser().getUsername());
+            setResult(Activity.RESULT_OK, data);
+            finish();
+        });
     }
 }

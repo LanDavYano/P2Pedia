@@ -24,6 +24,7 @@ import com.google.android.material.textfield.TextInputLayout;
 /*
  * Discount eligibility. One screen for Student / Senior / PWD:
  * the texts change when a different type is selected.
+ * The application is saved to the user's row in UserDatabase (through UserManager).
  */
 public class DiscountActivity extends AppCompatActivity {
 
@@ -70,11 +71,6 @@ public class DiscountActivity extends AppCompatActivity {
         FormUtils.applyWindowInsets(findViewById(R.id.main));
 
         this.userManager = new UserManager(this);
-        this.user = userManager.getLoggedInUser();
-        if (user == null) {
-            finish();
-            return;
-        }
 
         // Instantiate the views
         this.toggleDiscountType = findViewById(R.id.toggleDiscountType);
@@ -101,7 +97,29 @@ public class DiscountActivity extends AppCompatActivity {
             }
         });
 
-        // If the user already applied, start on their type with their details
+        tileUploadFront.setOnClickListener(v -> pickFrontLauncher.launch(ALLOWED_FILES));
+        tileUploadBack.setOnClickListener(v -> pickBackLauncher.launch(ALLOWED_FILES));
+        btnSubmitDiscount.setOnClickListener(v -> submit());
+        btnBack.setOnClickListener(v -> finish());
+
+        // Load the logged-in user from the database
+        btnSubmitDiscount.setEnabled(false);
+        userManager.getLoggedInUser(loggedIn -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (loggedIn == null) {
+                finish(); // session ended; the Profile tab sends the user to Log in
+                return;
+            }
+            this.user = loggedIn;
+            showSavedApplication();
+            btnSubmitDiscount.setEnabled(true);
+        });
+    }
+
+    // If the user already applied, start on their type with their details
+    private void showSavedApplication() {
         int startButton = R.id.btnTypeStudent;
         if (UserManager.DISCOUNT_SENIOR.equals(user.getDiscountType())) {
             startButton = R.id.btnTypeSenior;
@@ -111,11 +129,6 @@ public class DiscountActivity extends AppCompatActivity {
         toggleDiscountType.check(startButton);
         showType(startButton, false);
         etIdField.setText(user.getDiscountIdInfo());
-
-        tileUploadFront.setOnClickListener(v -> pickFrontLauncher.launch(ALLOWED_FILES));
-        tileUploadBack.setOnClickListener(v -> pickBackLauncher.launch(ALLOWED_FILES));
-        btnSubmitDiscount.setOnClickListener(v -> submit());
-        btnBack.setOnClickListener(v -> finish());
     }
 
     // Changes the texts for Student / Senior / PWD
@@ -170,6 +183,9 @@ public class DiscountActivity extends AppCompatActivity {
     }
 
     private void submit() {
+        if (user == null) {
+            return; // still loading
+        }
         String idInfo = FormUtils.text(etIdField);
         if (idInfo.isEmpty()) {
             tilIdField.setError(getString(R.string.error_required));
@@ -181,12 +197,23 @@ public class DiscountActivity extends AppCompatActivity {
         }
 
         // TODO (Firebase): upload frontUri / backUri to storage for review.
-        user.setDiscountType(selectedType);
-        user.setDiscountStatus(UserManager.STATUS_PENDING);
-        user.setDiscountIdInfo(idInfo);
-        userManager.saveUser(user);
+        User updated = user.copy();
+        updated.setDiscountType(selectedType);
+        updated.setDiscountStatus(UserManager.STATUS_PENDING);
+        updated.setDiscountIdInfo(idInfo);
 
-        Toast.makeText(this, R.string.discount_submitted, Toast.LENGTH_LONG).show();
-        finish(); // MainActivity.onResume() refreshes the Profile tab
+        btnSubmitDiscount.setEnabled(false);
+        userManager.saveUser(updated, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnSubmitDiscount.setEnabled(true);
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Toast.makeText(this, R.string.discount_submitted, Toast.LENGTH_LONG).show();
+            finish(); // MainActivity.onResume() refreshes the Profile tab
+        });
     }
 }

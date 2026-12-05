@@ -81,14 +81,23 @@ public class ProfileSection {
         rowLogout.setOnClickListener(v -> showLogoutDialog());
     }
 
-    // Call from MainActivity.onResume() so changes from Edit profile / Discount show up
+    // Call from MainActivity.onResume() so changes from Edit profile / Discount show up.
+    // Loads the logged-in user from UserDatabase; an ended or expired session goes to Log in.
     public void refresh() {
-        this.user = userManager.getLoggedInUser();
-        if (user == null) {
-            goToLogin();
-            return;
-        }
+        userManager.getLoggedInUser(loggedIn -> {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return;
+            }
+            if (loggedIn == null) {
+                goToLogin();
+                return;
+            }
+            this.user = loggedIn;
+            showUser();
+        });
+    }
 
+    private void showUser() {
         // summary card
         tvProfileName.setText(user.getShortName());
         tvProfileEmail.setText(user.getEmail());
@@ -102,9 +111,11 @@ public class ProfileSection {
 
         // route alerts switch (listener removed first so setChecked does not save again)
         switchRouteAlerts.setOnCheckedChangeListener(null);
-        switchRouteAlerts.setChecked(userManager.isRouteAlertsOn(user.getUsername()));
-        switchRouteAlerts.setOnCheckedChangeListener((buttonView, isChecked) ->
-                userManager.setRouteAlertsOn(user.getUsername(), isChecked));
+        switchRouteAlerts.setChecked(user.isRouteAlertsOn());
+        switchRouteAlerts.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            user.setRouteAlertsOn(isChecked);
+            userManager.setRouteAlertsOn(user.getUsername(), isChecked);
+        });
     }
 
     private void showPhoto(String photoUri) {

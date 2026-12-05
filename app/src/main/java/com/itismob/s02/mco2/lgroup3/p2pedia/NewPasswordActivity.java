@@ -66,15 +66,27 @@ public class NewPasswordActivity extends AppCompatActivity {
             return;
         }
 
-        userManager.setPassword(username, password);
-        userManager.logout(); // log in again with the new password
-        Toast.makeText(this, R.string.new_password_saved, Toast.LENGTH_LONG).show();
+        // Save the new password in UserDatabase
+        btnSavePassword.setEnabled(false);
+        userManager.setPassword(username, password, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnSavePassword.setEnabled(true);
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
 
-        // Start a fresh Log in screen with the username filled in
-        Intent intent = new Intent(this, LoginActivity.class);
-        intent.putExtra(LoginActivity.USERNAME_KEY, username);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
+            userManager.logout(); // log in again with the new password
+            Toast.makeText(this, R.string.new_password_saved, Toast.LENGTH_LONG).show();
+
+            // Start a fresh Log in screen with the username filled in
+            Intent intent = new Intent(this, LoginActivity.class);
+            intent.putExtra(LoginActivity.USERNAME_KEY, username);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+        });
     }
 }

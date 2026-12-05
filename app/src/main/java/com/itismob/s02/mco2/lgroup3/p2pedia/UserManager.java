@@ -2,31 +2,43 @@ package com.itismob.s02.mco2.lgroup3.p2pedia;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Patterns;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
+/*
+ * The account API used by the screens. Every database call runs UserDatabase on a background
+ * thread and gives the answer back on the main thread through a callback (same approach as
+ * GeocodingHelper / RouteSearchHelper), so the screens never freeze while hashing or querying.
+ *
+ * Example:
+ *       userManager.login(username, password, rememberMe, result -> {
+ *           if (result.isSuccess()) goToMain();
+ *       });
+ *
+ * Accounts are in UserDatabase. This device remembers who is logged in
+ * (SharedPreferences "p2pedia_session").
+ */
 public class UserManager {
 
-    private static final String PREFS_USERS = "p2pedia_users";
-    private static final String PREFS_SESSION = "p2pedia_session";
+    public interface ResultCallback {
+        void onResult(AuthResult result);
+    }
 
+    public interface UserCallback {
+        void onResult(User user);           // null when there is no such user / nobody logged in
+    }
+
+    public interface BooleanCallback {
+        void onResult(boolean value);
+    }
+
+    private static final String PREFS_SESSION = "p2pedia_session";
     private static final String KEY_LOGGED_IN_USER = "logged_in_user";
     private static final String KEY_REMEMBER_ME = "remember_me";
-
-    private static final String FIELD_PASSWORD = "password";
-    private static final String FIELD_FULL_NAME = "full_name";
-    private static final String FIELD_EMAIL = "email";
-    private static final String FIELD_MOBILE = "mobile";
-    private static final String FIELD_PHOTO = "photo_uri";
-    private static final String FIELD_DISCOUNT_TYPE = "discount_type";
-    private static final String FIELD_DISCOUNT_STATUS = "discount_status";
-    private static final String FIELD_DISCOUNT_INFO = "discount_info";
-    private static final String FIELD_ROUTE_ALERTS = "route_alerts";
 
     public static final String DISCOUNT_NONE = "none";
     public static final String DISCOUNT_STUDENT = "student";
@@ -37,96 +49,61 @@ public class UserManager {
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_APPROVED = "approved";
 
-    private final SharedPreferences usersPrefs;
+    // One background thread for all account work, so writes happen one at a time
+    private static final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private final UserDatabase database;
     private final SharedPreferences sessionPrefs;
 
     public UserManager(Context context) {
         Context appContext = context.getApplicationContext();
-        this.usersPrefs = appContext.getSharedPreferences(PREFS_USERS, Context.MODE_PRIVATE);
+        this.database = UserDatabase.getInstance(appContext);
         this.sessionPrefs = appContext.getSharedPreferences(PREFS_SESSION, Context.MODE_PRIVATE);
     }
 
+    /* ------------------------------- Register / Log in ------------------------------- */
 
-    public boolean usernameExists(String username) {
-        return usersPrefs.contains(key(username, FIELD_PASSWORD));
+    // SUCCESS, USERNAME_TAKEN or EMAIL_TAKEN
+    public void register(User user, String password, ResultCallback callback) {
+        runAsync(() -> database.registerUser(user, password), callback);
     }
 
-    public boolean register(User user, String password) {
-        if (usernameExists(user.getUsername())) {
-            return false;
-        }
-        usersPrefs.edit()
-                .putString(key(user.getUsername(), FIELD_PASSWORD), hash(user.getUsername(), password))
-                .apply();
-        saveUser(user);
-        return true;
+    // SUCCESS (now logged in) or INVALID_CREDENTIALS
+    public void login(String username, String password, boolean rememberMe, ResultCallback callback) {
+        runAsync(() -> {
+            User user = database.checkCredentials(username, password);
+            if (user == null) {
+                return AuthResult.failure(AuthResult.Status.INVALID_CREDENTIALS);
+            }
+            sessionPrefs.edit()
+                    .putString(KEY_LOGGED_IN_USER, user.getUsername())
+                    .putBoolean(KEY_REMEMBER_ME, rememberMe)
+                    .apply();
+            return AuthResult.success(user);
+        }, callback);
     }
 
-    public User getUser(String username) {
-        if (username == null || !usernameExists(username)) {
-            return null;
-        }
-        String normalized = normalize(username);
-        User user = new User(
-                normalized,
-                usersPrefs.getString(key(normalized, FIELD_FULL_NAME), ""),
-                usersPrefs.getString(key(normalized, FIELD_EMAIL), ""),
-                usersPrefs.getString(key(normalized, FIELD_MOBILE), ""));
-        user.setPhotoUri(usersPrefs.getString(key(normalized, FIELD_PHOTO), null));
-        user.setDiscountType(usersPrefs.getString(key(normalized, FIELD_DISCOUNT_TYPE), DISCOUNT_NONE));
-        user.setDiscountStatus(usersPrefs.getString(key(normalized, FIELD_DISCOUNT_STATUS), STATUS_NONE));
-        user.setDiscountIdInfo(usersPrefs.getString(key(normalized, FIELD_DISCOUNT_INFO), ""));
-        return user;
+    // Quick check without the database: is someone logged in on this device?
+    public boolean hasSession() {
+        return sessionPrefs.getString(KEY_LOGGED_IN_USER, null) != null;
     }
 
-    public void saveUser(User user) {
-        String u = user.getUsername();
-        usersPrefs.edit()
-                .putString(key(u, FIELD_FULL_NAME), user.getFullName())
-                .putString(key(u, FIELD_EMAIL), user.getEmail())
-                .putString(key(u, FIELD_MOBILE), user.getMobile())
-                .putString(key(u, FIELD_PHOTO), user.getPhotoUri())
-                .putString(key(u, FIELD_DISCOUNT_TYPE), user.getDiscountType())
-                .putString(key(u, FIELD_DISCOUNT_STATUS), user.getDiscountStatus())
-                .putString(key(u, FIELD_DISCOUNT_INFO), user.getDiscountIdInfo())
-                .apply();
-    }
-
-    public boolean checkPassword(String username, String password) {
-        if (!usernameExists(username)) {
-            return false;
-        }
-        String saved = usersPrefs.getString(key(username, FIELD_PASSWORD), "");
-        return saved.equals(hash(username, password));
-    }
-
-    public void setPassword(String username, String newPassword) {
-        usersPrefs.edit()
-                .putString(key(username, FIELD_PASSWORD), hash(username, newPassword))
-                .apply();
-    }
-
-    public boolean isRouteAlertsOn(String username) {
-        return usersPrefs.getBoolean(key(username, FIELD_ROUTE_ALERTS), true);
-    }
-
-    public void setRouteAlertsOn(String username, boolean on) {
-        usersPrefs.edit().putBoolean(key(username, FIELD_ROUTE_ALERTS), on).apply();
-    }
-
-    public void startSession(String username, boolean rememberMe) {
-        sessionPrefs.edit()
-                .putString(KEY_LOGGED_IN_USER, normalize(username))
-                .putBoolean(KEY_REMEMBER_ME, rememberMe)
-                .apply();
-    }
-
-    public User getLoggedInUser() {
-        return getUser(sessionPrefs.getString(KEY_LOGGED_IN_USER, null));
-    }
-
+    // "Remember me" was ticked at the last log in
     public boolean shouldAutoLogin() {
-        return sessionPrefs.getBoolean(KEY_REMEMBER_ME, false) && getLoggedInUser() != null;
+        return sessionPrefs.getBoolean(KEY_REMEMBER_ME, false) && hasSession();
+    }
+
+    // The logged-in user from the database, or null (then this device is logged out)
+    public void getLoggedInUser(UserCallback callback) {
+        String username = sessionPrefs.getString(KEY_LOGGED_IN_USER, null);
+        runUserAsync(() -> {
+            User user = database.getUser(username);
+            if (user == null) {
+                logout(); // e.g. an account saved before the database existed
+            }
+            return user;
+        }, callback);
     }
 
     public void logout() {
@@ -135,6 +112,53 @@ public class UserManager {
                 .putBoolean(KEY_REMEMBER_ME, false)
                 .apply();
     }
+
+    /* ------------------------------------ Profile ------------------------------------ */
+
+    public void getUser(String username, UserCallback callback) {
+        runUserAsync(() -> database.getUser(username), callback);
+    }
+
+    // SUCCESS, EMAIL_TAKEN or USER_NOT_FOUND
+    public void saveUser(User user, ResultCallback callback) {
+        runAsync(() -> database.updateProfile(user), callback);
+    }
+
+    // true when no other account uses this email
+    public void checkEmailAvailable(String email, String exceptUsername, BooleanCallback callback) {
+        executor.execute(() -> {
+            boolean available;
+            try {
+                available = !database.isEmailTaken(email, exceptUsername);
+            } catch (RuntimeException e) {
+                available = true; // updateProfile checks again when saving
+            }
+            final boolean answer = available;
+            mainHandler.post(() -> callback.onResult(answer));
+        });
+    }
+
+    public void setRouteAlertsOn(String username, boolean on) {
+        executor.execute(() -> {
+            try {
+                database.setRouteAlerts(username, on);
+            } catch (RuntimeException ignored) {
+                // the switch shows the saved value again on the next refresh
+            }
+        });
+    }
+
+    // SUCCESS or WRONG_OLD_PASSWORD
+    public void changePassword(String username, String oldPassword, String newPassword, ResultCallback callback) {
+        runAsync(() -> database.changePassword(username, oldPassword, newPassword), callback);
+    }
+
+    // New password after the reset code (Forgot password). SUCCESS or USER_NOT_FOUND
+    public void setPassword(String username, String newPassword, ResultCallback callback) {
+        runAsync(() -> database.setPassword(username, newPassword), callback);
+    }
+
+    /* ----------------------------- Validation / formatting ----------------------------- */
 
     public static boolean isValidUsername(String username) {
         return username.matches("[A-Za-z0-9._]{4,20}");
@@ -173,28 +197,40 @@ public class UserManager {
     }
 
     public static String generateCode() {
-        return String.format(Locale.ROOT, "%06d", new SecureRandom().nextInt(1000000));
+        return PasswordHasher.newCode();
     }
 
-    private static String normalize(String username) {
-        return username.trim().toLowerCase(Locale.ROOT);
+    /* ------------------------------------- Helpers ------------------------------------- */
+
+    private interface Task<T> {
+        T run();
     }
 
-    private static String key(String username, String field) {
-        return normalize(username) + "." + field;
-    }
-
-    private static String hash(String username, String password) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = digest.digest((normalize(username) + ":" + password).getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder();
-            for (byte b : bytes) {
-                hex.append(String.format(Locale.ROOT, "%02x", b));
+    // Runs the task on the background thread; a database error becomes AuthResult ERROR
+    private void runAsync(Task<AuthResult> task, ResultCallback callback) {
+        executor.execute(() -> {
+            AuthResult result;
+            try {
+                result = task.run();
+            } catch (RuntimeException e) {
+                result = AuthResult.failure(AuthResult.Status.ERROR);
             }
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+            final AuthResult answer = result;
+            mainHandler.post(() -> callback.onResult(answer));
+        });
+    }
+
+    // Same, for calls that answer with a User (null on error)
+    private void runUserAsync(Task<User> task, UserCallback callback) {
+        executor.execute(() -> {
+            User user;
+            try {
+                user = task.run();
+            } catch (RuntimeException e) {
+                user = null;
+            }
+            final User answer = user;
+            mainHandler.post(() -> callback.onResult(answer));
+        });
     }
 }

@@ -24,6 +24,7 @@ import com.google.android.material.textfield.TextInputLayout;
 /*
  * Edit profile. Name and photo save right away.
  * Changing the email or mobile number needs a 6-digit code first ("requiring verification").
+ * The user is loaded from and saved to UserDatabase (through UserManager).
  */
 public class EditProfileActivity extends AppCompatActivity {
 
@@ -67,11 +68,6 @@ public class EditProfileActivity extends AppCompatActivity {
         FormUtils.applyWindowInsets(findViewById(R.id.main));
 
         this.userManager = new UserManager(this);
-        this.user = userManager.getLoggedInUser();
-        if (user == null) {
-            finish();
-            return;
-        }
 
         // Instantiate the views
         this.tilFullName = findViewById(R.id.tilFullName);
@@ -95,13 +91,6 @@ public class EditProfileActivity extends AppCompatActivity {
 
         imgAvatar.setClipToOutline(true);
 
-        // Fill in the current details
-        etFullName.setText(user.getFullName());
-        etEmail.setText(user.getEmail());
-        etMobile.setText(user.getMobile());
-        tvAvatarInitials.setText(user.getInitials());
-        showPhoto(user.getPhotoUri());
-
         FormUtils.clearErrorOnType(tilFullName, tilEmail, tilMobile);
 
         // Re-check whether verification is needed whenever email or mobile changes
@@ -119,6 +108,28 @@ public class EditProfileActivity extends AppCompatActivity {
         tvResendCode.setOnClickListener(v -> sendCode());
         btnBack.setOnClickListener(v -> finish());
 
+        // Load the logged-in user from the database, then fill in the current details
+        btnSaveProfile.setEnabled(false);
+        userManager.getLoggedInUser(loggedIn -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (loggedIn == null) {
+                finish(); // session ended; the Profile tab sends the user to Log in
+                return;
+            }
+            this.user = loggedIn;
+            showUser();
+            btnSaveProfile.setEnabled(true);
+        });
+    }
+
+    private void showUser() {
+        etFullName.setText(user.getFullName());
+        etEmail.setText(user.getEmail());
+        etMobile.setText(user.getMobile());
+        tvAvatarInitials.setText(user.getInitials());
+        showPhoto(newPhotoUri != null ? newPhotoUri : user.getPhotoUri());
         updateVerificationState();
     }
 
@@ -135,6 +146,9 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void updateVerificationState() {
+        if (user == null) {
+            return; // still loading
+        }
         setStatus(tvEmailStatus, emailChanged());
         setStatus(tvMobileStatus, mobileChanged());
 
@@ -163,7 +177,7 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void onSaveClicked() {
-        if (!validateFields()) {
+        if (user == null || !validateFields()) {
             return;
         }
 
@@ -171,7 +185,7 @@ public class EditProfileActivity extends AppCompatActivity {
         if (!contactChanged) {
             save();
         } else if (sentCode == null) {
-            sendCode();
+            sendCodeIfEmailFree();
         } else if (!otpInput.isComplete()) {
             showCodeError(getString(R.string.error_code_incomplete));
         } else if (!otpInput.getCode().equals(sentCode)) {
@@ -199,6 +213,26 @@ public class EditProfileActivity extends AppCompatActivity {
         return valid;
     }
 
+    // A new email must not belong to another account; check before sending the code
+    private void sendCodeIfEmailFree() {
+        if (!emailChanged()) {
+            sendCode();
+            return;
+        }
+        btnSaveProfile.setEnabled(false);
+        userManager.checkEmailAvailable(FormUtils.text(etEmail), user.getUsername(), available -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnSaveProfile.setEnabled(true);
+            if (available) {
+                sendCode();
+            } else {
+                tilEmail.setError(getString(R.string.error_email_taken));
+            }
+        });
+    }
+
     private void sendCode() {
         // Send to the new mobile number if it changed, otherwise to the new email
         String destination = mobileChanged()
@@ -223,16 +257,33 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void save() {
-        user.setFullName(FormUtils.text(etFullName));
-        user.setEmail(FormUtils.text(etEmail));
-        user.setMobile(mobileText());
+        // Edit a copy, so the screen still compares against the saved details if saving fails
+        User updated = user.copy();
+        updated.setFullName(FormUtils.text(etFullName));
+        updated.setEmail(FormUtils.text(etEmail));
+        updated.setMobile(mobileText());
         if (newPhotoUri != null) {
-            user.setPhotoUri(newPhotoUri);
+            updated.setPhotoUri(newPhotoUri);
         }
-        userManager.saveUser(user);
 
-        Toast.makeText(this, R.string.edit_saved, Toast.LENGTH_SHORT).show();
-        finish(); // MainActivity.onResume() refreshes the Profile tab
+        btnSaveProfile.setEnabled(false);
+        userManager.saveUser(updated, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnSaveProfile.setEnabled(true);
+
+            if (result.getStatus() == AuthResult.Status.EMAIL_TAKEN) {
+                tilEmail.setError(getString(R.string.error_email_taken));
+                return;
+            }
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Toast.makeText(this, R.string.edit_saved, Toast.LENGTH_SHORT).show();
+            finish(); // MainActivity.onResume() refreshes the Profile tab
+        });
     }
 
     private void showPhoto(String photoUri) {

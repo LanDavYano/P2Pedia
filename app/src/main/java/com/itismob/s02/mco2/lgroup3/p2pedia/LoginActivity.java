@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -111,13 +112,21 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        if (!userManager.checkPassword(username, password)) {
-            tilPassword.setError(getString(R.string.login_error_invalid));
-            return;
-        }
-
-        userManager.startSession(username, cbRememberMe.isChecked());
-        goToMain();
+        // Check the username and password in UserDatabase
+        btnLogin.setEnabled(false); // no double taps while the password is checked
+        userManager.login(username, password, cbRememberMe.isChecked(), result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnLogin.setEnabled(true);
+            if (result.isSuccess()) {
+                goToMain();
+            } else if (result.getStatus() == AuthResult.Status.INVALID_CREDENTIALS) {
+                tilPassword.setError(getString(R.string.login_error_invalid));
+            } else {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void goToMain() {

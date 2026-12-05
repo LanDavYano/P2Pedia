@@ -56,8 +56,9 @@ public class MainActivity extends AppCompatActivity {
 
         super.onCreate(savedInstanceState);
 
-        // Only logged-in users can see the app; otherwise go to Log in
-        if (new UserManager(this).getLoggedInUser() == null) {
+        // Only logged-in users can see the app; otherwise go to Log in.
+        // (The Profile tab also checks the session in the database and logs out if it expired.)
+        if (!new UserManager(this).hasSession()) {
             startActivity(new Intent(this, LoginActivity.class));
             finish();
             return;
