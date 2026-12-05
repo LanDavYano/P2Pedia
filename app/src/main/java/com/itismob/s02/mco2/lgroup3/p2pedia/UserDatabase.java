@@ -10,17 +10,28 @@ import androidx.annotation.WorkerThread;
 import java.util.Locale;
 
 /**
- * Local user/account storage. Same approach as DirectoryDatabase: call database methods on a
- * background executor (UserManager does this). Uses its own file, separate from the
- * terminal/agency directory.
+ * Local user/account storage: accounts, log-in sessions ("Remember me") and password resets.
+ * Same approach as DirectoryDatabase: call database methods on a background executor
+ * (UserManager does this). Uses its own file, separate from the terminal/agency directory.
  *
- * Passwords are stored only as salted PBKDF2 hashes (see PasswordHasher). Usernames are
- * stored in lowercase.
+ * Passwords are stored only as salted PBKDF2 hashes, and session tokens / reset codes only as
+ * SHA-256 hashes (see PasswordHasher). Usernames are stored in lowercase.
  */
 public final class UserDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "p2pedia_users.db";
-    private static final int DATABASE_VERSION = 1;
+    // 1 = users (SCRUM-10). 2 = + sessions and password_resets (SCRUM-11)
+    private static final int DATABASE_VERSION = 2;
     private static volatile UserDatabase instance;
+
+    // How long things stay valid
+    static final long REMEMBERED_SESSION_MS = 30L * 24 * 60 * 60 * 1000; // "Remember me": 30 days, renewed on each launch
+    static final long SESSION_MS = 12L * 60 * 60 * 1000;                 // without "Remember me": 12 hours, ends on next launch
+    static final long RESET_CODE_MS = 10L * 60 * 1000;                   // reset code: 10 minutes
+    static final long RESET_TOKEN_MS = 10L * 60 * 1000;                  // time to set the new password after the code
+    static final int MAX_CODE_ATTEMPTS = 5;
+
+    public static final String METHOD_SMS = "sms";
+    public static final String METHOD_EMAIL = "email";
 
     private static final String[] USER_COLUMNS = {"username", "full_name", "email", "mobile", "photo_uri",
             "discount_type", "discount_status", "discount_info", "route_alerts", "created_at"};
@@ -40,7 +51,7 @@ public final class UserDatabase extends SQLiteOpenHelper {
     }
 
     @Override public void onConfigure(SQLiteDatabase db) {
-        // Lets later tables reference users(username) with ON DELETE CASCADE
+        // Needed for ON DELETE CASCADE (deleting a user also deletes their sessions and resets)
         db.setForeignKeyConstraintsEnabled(true);
     }
 
@@ -57,12 +68,38 @@ public final class UserDatabase extends SQLiteOpenHelper {
                 + "discount_info TEXT NOT NULL DEFAULT '', "
                 + "route_alerts INTEGER NOT NULL DEFAULT 1 CHECK(route_alerts IN (0, 1)), "
                 + "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+        createSessionAndResetTables(db);
+    }
+
+    // Version 2 tables. Also run by onUpgrade for phones that already have the version 1 file.
+    private static void createSessionAndResetTables(SQLiteDatabase db) {
+        // One row per logged-in device. The device keeps the token; the table keeps its hash.
+        db.execSQL("CREATE TABLE sessions ("
+                + "token_hash TEXT PRIMARY KEY NOT NULL, "
+                + "username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, "
+                + "remember_me INTEGER NOT NULL CHECK(remember_me IN (0, 1)), "
+                + "created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX session_user_index ON sessions(username)");
+        // At most one active reset per user; requesting a new code replaces the old one.
+        db.execSQL("CREATE TABLE password_resets ("
+                + "username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE, "
+                + "method TEXT NOT NULL CHECK(method IN ('sms', 'email')), "
+                + "code_hash TEXT, "                      // null once the code has been used
+                + "code_expires_at INTEGER NOT NULL, "
+                + "attempts INTEGER NOT NULL DEFAULT 0, "
+                + "reset_token_hash TEXT, "               // set after the right code is entered
+                + "token_expires_at INTEGER)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Add explicit ALTER TABLE/data migrations when raising DATABASE_VERSION.
-        // Fail safely instead of dropping tables and losing registered accounts.
-        throw new IllegalStateException("Missing user database migration from " + oldVersion + " to " + newVersion);
+        // Explicit migrations; registered accounts are kept. Add a step here when raising DATABASE_VERSION.
+        if (oldVersion < 2) {
+            createSessionAndResetTables(db);   // 1 -> 2: Remember me sessions and password resets
+        }
+        if (newVersion > 2) {
+            // Fail safely instead of dropping tables and losing registered accounts.
+            throw new IllegalStateException("Missing user database migration from " + oldVersion + " to " + newVersion);
+        }
     }
 
     /* ------------------------------------ Users ------------------------------------ */
@@ -136,6 +173,7 @@ public final class UserDatabase extends SQLiteOpenHelper {
                 new String[]{normalizeUsername(username)}) == 1;
     }
 
+    /** Deletes the account; its sessions and password resets are deleted with it (ON DELETE CASCADE). */
     @WorkerThread public boolean deleteUser(String username) {
         return getWritableDatabase().delete("users", "username = ?", new String[]{normalizeUsername(username)}) == 1;
     }
@@ -152,24 +190,167 @@ public final class UserDatabase extends SQLiteOpenHelper {
         return getUser(username);
     }
 
-    /** SUCCESS, or WRONG_OLD_PASSWORD. */
-    @WorkerThread public AuthResult changePassword(String username, String oldPassword, String newPassword) {
+    /** SUCCESS, or WRONG_OLD_PASSWORD. Logs out every other device; keepToken's session stays. */
+    @WorkerThread public AuthResult changePassword(String username, String oldPassword, String newPassword, String keepToken) {
         if (checkCredentials(username, oldPassword) == null) {
             return AuthResult.failure(AuthResult.Status.WRONG_OLD_PASSWORD);
         }
-        return setPassword(username, newPassword);
+        String normalized = normalizeUsername(username);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            savePassword(db, normalized, newPassword);
+            String keepHash = keepToken == null ? "" : PasswordHasher.sha256(keepToken);
+            db.delete("sessions", "username = ? AND token_hash <> ?", new String[]{normalized, keepHash});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return AuthResult.success(getUser(normalized));
     }
 
-    /** Sets a new password without the old one (used after the reset code). SUCCESS or USER_NOT_FOUND. */
-    @WorkerThread public AuthResult setPassword(String username, String newPassword) {
-        String normalized = normalizeUsername(username);
-        String salt = PasswordHasher.newSalt();
+    /* ------------------------------ Sessions (Remember me) ------------------------------ */
+
+    /** Starts a log-in session and returns its token (to keep on the device). */
+    @WorkerThread public String createSession(String username, boolean rememberMe) {
+        long now = now();
+        String token = PasswordHasher.newToken();
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("sessions", "expires_at <= ?", new String[]{String.valueOf(now)}); // clean up old ones
         ContentValues values = new ContentValues();
-        values.put("password_hash", PasswordHasher.hashPassword(newPassword, salt));
-        values.put("password_salt", salt);
-        values.put("updated_at", now());
-        if (getWritableDatabase().update("users", values, "username = ?", new String[]{normalized}) != 1) {
-            return AuthResult.failure(AuthResult.Status.USER_NOT_FOUND);
+        values.put("token_hash", PasswordHasher.sha256(token));
+        values.put("username", normalizeUsername(username));
+        values.put("remember_me", rememberMe ? 1 : 0);
+        values.put("created_at", now);
+        values.put("expires_at", now + (rememberMe ? REMEMBERED_SESSION_MS : SESSION_MS));
+        db.insertOrThrow("sessions", null, values);
+        return token;
+    }
+
+    /** The user of a session that has not expired, otherwise null. */
+    @WorkerThread public User getSessionUser(String token) {
+        if (isBlank(token)) return null;
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT username FROM sessions WHERE token_hash = ? AND expires_at > ?",
+                new String[]{PasswordHasher.sha256(token), String.valueOf(now())})) {
+            return cursor.moveToFirst() ? getUser(cursor.getString(0)) : null;
+        }
+    }
+
+    /**
+     * Used when the app starts. A "Remember me" session that has not expired is renewed for another
+     * 30 days and its user is returned. Any other session (not remembered, or expired) is ended: null.
+     */
+    @WorkerThread public User resumeRememberedSession(String token) {
+        if (isBlank(token)) return null;
+        String tokenHash = PasswordHasher.sha256(token);
+        long now = now();
+        String username = null;
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT username FROM sessions WHERE token_hash = ? AND remember_me = 1 AND expires_at > ?",
+                new String[]{tokenHash, String.valueOf(now)})) {
+            if (cursor.moveToFirst()) username = cursor.getString(0);
+        }
+        if (username == null) {
+            deleteSession(token);
+            return null;
+        }
+        ContentValues values = new ContentValues();
+        values.put("expires_at", now + REMEMBERED_SESSION_MS);
+        getWritableDatabase().update("sessions", values, "token_hash = ?", new String[]{tokenHash});
+        return getUser(username);
+    }
+
+    @WorkerThread public boolean deleteSession(String token) {
+        if (isBlank(token)) return false;
+        return getWritableDatabase().delete("sessions", "token_hash = ?",
+                new String[]{PasswordHasher.sha256(token)}) == 1;
+    }
+
+    /* ---------------------------------- Forgot password ---------------------------------- */
+
+    /**
+     * Creates a new 6-digit code (replacing any earlier one) that is valid for 10 minutes.
+     * SUCCESS with the user and the code in getValue(), or USER_NOT_FOUND.
+     */
+    @WorkerThread public AuthResult createResetCode(String username, String method) {
+        User user = getUser(username);
+        if (user == null) return AuthResult.failure(AuthResult.Status.USER_NOT_FOUND);
+
+        String code = PasswordHasher.newCode();
+        ContentValues values = new ContentValues();
+        values.put("username", user.getUsername());
+        values.put("method", METHOD_EMAIL.equals(method) ? METHOD_EMAIL : METHOD_SMS);
+        values.put("code_hash", codeHash(user.getUsername(), code));
+        values.put("code_expires_at", now() + RESET_CODE_MS);
+        values.put("attempts", 0);
+        values.putNull("reset_token_hash");
+        values.putNull("token_expires_at");
+        getWritableDatabase().insertWithOnConflict("password_resets", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+        return AuthResult.success(user, code);
+    }
+
+    /**
+     * Checks a reset code. SUCCESS with a one-time reset token in getValue(); or CODE_WRONG,
+     * CODE_EXPIRED (expired, already used, or never requested) or TOO_MANY_ATTEMPTS.
+     */
+    @WorkerThread public AuthResult verifyResetCode(String username, String code) {
+        String normalized = normalizeUsername(username);
+        String savedHash;
+        long expiresAt;
+        int attempts;
+        try (Cursor cursor = getReadableDatabase().query("password_resets",
+                new String[]{"code_hash", "code_expires_at", "attempts"}, "username = ?",
+                new String[]{normalized}, null, null, null)) {
+            if (!cursor.moveToFirst() || cursor.isNull(0)) return AuthResult.failure(AuthResult.Status.CODE_EXPIRED);
+            savedHash = cursor.getString(0);
+            expiresAt = cursor.getLong(1);
+            attempts = cursor.getInt(2);
+        }
+        SQLiteDatabase db = getWritableDatabase();
+        if (now() >= expiresAt) {
+            db.delete("password_resets", "username = ?", new String[]{normalized});
+            return AuthResult.failure(AuthResult.Status.CODE_EXPIRED);
+        }
+        if (attempts >= MAX_CODE_ATTEMPTS) return AuthResult.failure(AuthResult.Status.TOO_MANY_ATTEMPTS);
+
+        if (code == null || !PasswordHasher.sameHash(savedHash, codeHash(normalized, code))) {
+            db.execSQL("UPDATE password_resets SET attempts = attempts + 1 WHERE username = ?", new Object[]{normalized});
+            return AuthResult.failure(attempts + 1 >= MAX_CODE_ATTEMPTS
+                    ? AuthResult.Status.TOO_MANY_ATTEMPTS : AuthResult.Status.CODE_WRONG);
+        }
+
+        // Right code: it cannot be used again; hand out a short-lived token for the new-password screen
+        String token = PasswordHasher.newToken();
+        ContentValues values = new ContentValues();
+        values.putNull("code_hash");
+        values.put("reset_token_hash", PasswordHasher.sha256(token));
+        values.put("token_expires_at", now() + RESET_TOKEN_MS);
+        db.update("password_resets", values, "username = ?", new String[]{normalized});
+        return AuthResult.success(getUser(normalized), token);
+    }
+
+    /**
+     * Sets the new password using the token from verifyResetCode, then logs the account out
+     * everywhere. SUCCESS, or CODE_EXPIRED when the token is wrong, used or expired.
+     */
+    @WorkerThread public AuthResult resetPassword(String username, String resetToken, String newPassword) {
+        if (isBlank(resetToken)) return AuthResult.failure(AuthResult.Status.CODE_EXPIRED);
+        String normalized = normalizeUsername(username);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (count("SELECT COUNT(*) FROM password_resets WHERE username = ? AND reset_token_hash = ? "
+                    + "AND token_expires_at > ?", normalized, PasswordHasher.sha256(resetToken),
+                    String.valueOf(now())) == 0) {
+                return AuthResult.failure(AuthResult.Status.CODE_EXPIRED);
+            }
+            savePassword(db, normalized, newPassword);
+            db.delete("password_resets", "username = ?", new String[]{normalized});
+            db.delete("sessions", "username = ?", new String[]{normalized});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
         }
         return AuthResult.success(getUser(normalized));
     }
@@ -181,6 +362,19 @@ public final class UserDatabase extends SQLiteOpenHelper {
     }
 
     long now() { return System.currentTimeMillis(); }
+
+    private void savePassword(SQLiteDatabase db, String username, String newPassword) {
+        String salt = PasswordHasher.newSalt();
+        ContentValues values = new ContentValues();
+        values.put("password_hash", PasswordHasher.hashPassword(newPassword, salt));
+        values.put("password_salt", salt);
+        values.put("updated_at", now());
+        db.update("users", values, "username = ?", new String[]{username});
+    }
+
+    private static String codeHash(String username, String code) {
+        return PasswordHasher.sha256(normalizeUsername(username) + ":" + code.trim());
+    }
 
     private long count(String sql, String... args) {
         try (Cursor cursor = getReadableDatabase().rawQuery(sql, args)) {

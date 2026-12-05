@@ -14,8 +14,11 @@ import com.google.android.material.textfield.TextInputLayout;
 
 /*
  * Set a new password after the reset code was verified. Then the user logs in again.
+ * Saving needs the one-time token from ResetCodeActivity, which expires after 10 minutes.
  */
 public class NewPasswordActivity extends AppCompatActivity {
+
+    public static final String RESET_TOKEN_KEY = "RESET_TOKEN_KEY";
 
     private TextInputLayout tilNewPassword, tilConfirmNewPassword;
     private TextInputEditText etNewPassword, etConfirmNewPassword;
@@ -24,6 +27,7 @@ public class NewPasswordActivity extends AppCompatActivity {
 
     private UserManager userManager;
     private String username;
+    private String resetToken;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,6 +38,7 @@ public class NewPasswordActivity extends AppCompatActivity {
 
         this.userManager = new UserManager(this);
         this.username = getIntent().getStringExtra(LoginActivity.USERNAME_KEY);
+        this.resetToken = getIntent().getStringExtra(RESET_TOKEN_KEY);
 
         // Instantiate the views
         this.tilNewPassword = findViewById(R.id.tilNewPassword);
@@ -66,19 +71,28 @@ public class NewPasswordActivity extends AppCompatActivity {
             return;
         }
 
-        // Save the new password in UserDatabase
         btnSavePassword.setEnabled(false);
-        userManager.setPassword(username, password, result -> {
+        userManager.resetPassword(username, resetToken, password, result -> {
             if (isFinishing() || isDestroyed()) {
                 return;
             }
             btnSavePassword.setEnabled(true);
+
+            if (result.getStatus() == AuthResult.Status.CODE_EXPIRED) {
+                // Took too long (or the token was already used): start the reset again
+                Toast.makeText(this, R.string.error_reset_expired, Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(this, ForgotPasswordActivity.class);
+                intent.putExtra(LoginActivity.USERNAME_KEY, username);
+                startActivity(intent);
+                finish();
+                return;
+            }
             if (!result.isSuccess()) {
                 Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            userManager.logout(); // log in again with the new password
+            // The database logged this account out on every device: log in again
             Toast.makeText(this, R.string.new_password_saved, Toast.LENGTH_LONG).show();
 
             // Start a fresh Log in screen with the username filled in

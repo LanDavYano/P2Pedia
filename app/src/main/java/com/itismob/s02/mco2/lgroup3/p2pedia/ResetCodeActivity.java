@@ -17,11 +17,13 @@ import java.util.Locale;
 
 /*
  * Enter the 6-digit reset code sent by ForgotPasswordActivity.
+ * The code is checked against UserDatabase: it expires in 10 minutes, can be used once,
+ * and allows 5 wrong tries. A correct code gives a one-time token for NewPasswordActivity.
  */
 public class ResetCodeActivity extends AppCompatActivity {
 
     public static final String DESTINATION_KEY = "DESTINATION_KEY";
-    public static final String CODE_KEY = "CODE_KEY";
+    public static final String METHOD_KEY = "METHOD_KEY";
 
     private static final long RESEND_WAIT_MS = 45_000;
 
@@ -30,8 +32,9 @@ public class ResetCodeActivity extends AppCompatActivity {
     private ImageButton btnBack;
     private OtpInputHelper otpInput;
 
+    private UserManager userManager;
     private String username;
-    private String expectedCode;
+    private String method;
     private CountDownTimer resendTimer;
 
     @Override
@@ -41,10 +44,15 @@ public class ResetCodeActivity extends AppCompatActivity {
         setContentView(R.layout.activity_reset_code);
         FormUtils.applyWindowInsets(findViewById(R.id.main));
 
+        this.userManager = new UserManager(this);
+
         // Data from ForgotPasswordActivity
         Intent intent = getIntent();
         this.username = intent.getStringExtra(LoginActivity.USERNAME_KEY);
-        this.expectedCode = intent.getStringExtra(CODE_KEY);
+        this.method = intent.getStringExtra(METHOD_KEY);
+        if (this.method == null) {
+            this.method = ForgotPasswordActivity.METHOD_SMS;
+        }
         String destination = intent.getStringExtra(DESTINATION_KEY);
 
         // Instantiate the views
@@ -72,25 +80,57 @@ public class ResetCodeActivity extends AppCompatActivity {
             showError(getString(R.string.error_code_incomplete));
             return;
         }
-        if (!otpInput.getCode().equals(expectedCode)) {
-            showError(getString(R.string.error_code_wrong));
-            otpInput.clear();
-            return;
-        }
 
-        tvCodeError.setVisibility(View.GONE);
-        Intent intent = new Intent(ResetCodeActivity.this, NewPasswordActivity.class);
-        intent.putExtra(LoginActivity.USERNAME_KEY, username);
-        startActivity(intent);
-        finish();
+        btnVerifyCode.setEnabled(false);
+        userManager.verifyResetCode(username, otpInput.getCode(), result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnVerifyCode.setEnabled(true);
+
+            if (result.isSuccess()) {
+                tvCodeError.setVisibility(View.GONE);
+                Intent intent = new Intent(ResetCodeActivity.this, NewPasswordActivity.class);
+                intent.putExtra(LoginActivity.USERNAME_KEY, username);
+                intent.putExtra(NewPasswordActivity.RESET_TOKEN_KEY, result.getValue());
+                startActivity(intent);
+                finish();
+                return;
+            }
+
+            if (result.getStatus() == AuthResult.Status.CODE_WRONG) {
+                showError(getString(R.string.error_code_wrong));
+            } else if (result.getStatus() == AuthResult.Status.CODE_EXPIRED) {
+                showError(getString(R.string.error_code_expired));
+                allowResendNow();
+            } else if (result.getStatus() == AuthResult.Status.TOO_MANY_ATTEMPTS) {
+                showError(getString(R.string.error_code_too_many));
+                allowResendNow();
+            } else {
+                showError(getString(R.string.error_generic));
+            }
+            otpInput.clear();
+        });
     }
 
     private void resendCode() {
-        // TODO (Firebase): send a real SMS/email
-        this.expectedCode = UserManager.generateCode();
-        Toast.makeText(this, getString(R.string.demo_code_toast, expectedCode), Toast.LENGTH_LONG).show();
-        otpInput.clear();
-        startResendTimer();
+        tvResend.setEnabled(false);
+        // A new code replaces the old one in the database
+        userManager.requestPasswordReset(username, method, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (!result.isSuccess()) {
+                tvResend.setEnabled(true);
+                showError(getString(R.string.error_generic));
+                return;
+            }
+            // TODO (Firebase): send a real SMS/email
+            Toast.makeText(this, getString(R.string.demo_code_toast, result.getValue()), Toast.LENGTH_LONG).show();
+            tvCodeError.setVisibility(View.GONE);
+            otpInput.clear();
+            startResendTimer();
+        });
     }
 
     private void startResendTimer() {
@@ -112,6 +152,15 @@ public class ResetCodeActivity extends AppCompatActivity {
                 tvResend.setEnabled(true);
             }
         }.start();
+    }
+
+    // The old code can no longer be used, so let the user ask for a new one without waiting
+    private void allowResendNow() {
+        if (resendTimer != null) {
+            resendTimer.cancel();
+        }
+        tvResend.setText(R.string.reset_code_resend);
+        tvResend.setEnabled(true);
     }
 
     private void showError(String message) {
