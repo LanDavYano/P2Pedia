@@ -46,7 +46,8 @@ public final class PasswordHasher {
 
     /** Compares in constant time so the check does not leak how many characters matched. */
     public static boolean matches(String password, String saltHex, String expectedHashHex) {
-        if (password == null || saltHex == null || expectedHashHex == null) return false;
+        // An empty password never matches (Android's PBKDF2 also refuses to hash an empty password)
+        if (password == null || password.isEmpty() || saltHex == null || expectedHashHex == null) return false;
         return MessageDigest.isEqual(fromHex(hashPassword(password, saltHex)), fromHex(expectedHashHex));
     }
 

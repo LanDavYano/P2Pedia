@@ -2,6 +2,7 @@ package com.itismob.s02.mco2.lgroup3.p2pedia;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -16,12 +17,14 @@ import com.google.android.material.textfield.TextInputLayout;
 /*
  * Change password (Profile > Account > Change password).
  * The old password is checked in UserDatabase; other devices are logged out, this one stays.
+ * A Google sign-up that has no password yet sees "Set a password" instead (no old password field);
+ * after that it can also log in with its email or username and this password.
  */
 public class ChangePasswordActivity extends AppCompatActivity {
 
     private TextInputLayout tilOldPassword, tilNewPassword, tilConfirmNewPassword;
     private TextInputEditText etOldPassword, etNewPassword, etConfirmNewPassword;
-    private TextView tvForgotOldPassword;
+    private TextView tvForgotOldPassword, tvChangePasswordTitle, tvChangePasswordSubtitle, tvOldPasswordLabel;
     private MaterialButton btnUpdatePassword;
     private ImageButton btnBack;
 
@@ -45,6 +48,9 @@ public class ChangePasswordActivity extends AppCompatActivity {
         this.etNewPassword = findViewById(R.id.etNewPassword);
         this.etConfirmNewPassword = findViewById(R.id.etConfirmNewPassword);
         this.tvForgotOldPassword = findViewById(R.id.tvForgotOldPassword);
+        this.tvChangePasswordTitle = findViewById(R.id.tvChangePasswordTitle);
+        this.tvChangePasswordSubtitle = findViewById(R.id.tvChangePasswordSubtitle);
+        this.tvOldPasswordLabel = findViewById(R.id.tvOldPasswordLabel);
         this.btnUpdatePassword = findViewById(R.id.btnUpdatePassword);
         this.btnBack = findViewById(R.id.btnBack);
 
@@ -72,8 +78,22 @@ public class ChangePasswordActivity extends AppCompatActivity {
                 return;
             }
             this.user = loggedIn;
+            if (!user.hasPassword()) {
+                showSetPasswordMode();
+            }
             btnUpdatePassword.setEnabled(true);
         });
+    }
+
+    // Google sign-up without a password: no old password to type
+    private void showSetPasswordMode() {
+        tvChangePasswordTitle.setText(R.string.set_password_title);
+        tvChangePasswordSubtitle.setText(R.string.set_password_subtitle);
+        btnUpdatePassword.setText(R.string.set_password_button);
+        tvOldPasswordLabel.setVisibility(View.GONE);
+        tilOldPassword.setVisibility(View.GONE);
+        tvForgotOldPassword.setVisibility(View.GONE);
+        etNewPassword.requestFocus();
     }
 
     private void updatePassword() {
@@ -85,7 +105,7 @@ public class ChangePasswordActivity extends AppCompatActivity {
         String confirm = etConfirmNewPassword.getText() == null ? "" : etConfirmNewPassword.getText().toString();
 
         boolean valid = true;
-        if (oldPassword.isEmpty()) {
+        if (user.hasPassword() && oldPassword.isEmpty()) {
             tilOldPassword.setError(getString(R.string.error_required));
             valid = false;
         }
@@ -116,7 +136,8 @@ public class ChangePasswordActivity extends AppCompatActivity {
                 Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
                 return;
             }
-            Toast.makeText(this, R.string.change_password_done, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, user.hasPassword() ? R.string.change_password_done : R.string.set_password_done,
+                    Toast.LENGTH_LONG).show();
             finish();
         });
     }

@@ -15,6 +15,7 @@ public class User {
     private String discountIdInfo;
     private boolean routeAlertsOn;
     private long createdAt;      // milliseconds; 0 until the user is saved in the database
+    private boolean hasPassword; // false for a Google sign-up that has not set a password yet
 
     public User(String username, String fullName, String email, String mobile) {
         this.username = username;
@@ -27,6 +28,7 @@ public class User {
         this.discountIdInfo = "";
         this.routeAlertsOn = true;
         this.createdAt = 0;
+        this.hasPassword = true;
     }
 
     // A separate copy, so a screen can edit it and keep the original if saving fails
@@ -38,6 +40,7 @@ public class User {
         copy.discountIdInfo = discountIdInfo;
         copy.routeAlertsOn = routeAlertsOn;
         copy.createdAt = createdAt;
+        copy.hasPassword = hasPassword;
         return copy;
     }
 
@@ -115,6 +118,14 @@ public class User {
 
     public void setCreatedAt(long createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public boolean hasPassword() {
+        return hasPassword;
+    }
+
+    public void setHasPassword(boolean hasPassword) {
+        this.hasPassword = hasPassword;
     }
 
     public String getInitials() {

@@ -16,14 +16,13 @@ import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
-import java.util.Locale;
-
 /*
  * Register screen. Saves the account in UserDatabase, then returns the new username to LoginActivity.
  *
  * Google mode ("Finish signing up"): opened by LoginActivity the first time someone continues with
- * Google. Name and email come from Google; the user picks a username and adds a mobile number
- * (no password needed). The account is linked to Google and the user goes straight to the app.
+ * Google. Name and email come from Google and the username is made from the email automatically;
+ * the user only adds a mobile number (no password yet: they can set one later in Change password).
+ * The account is linked to Google and the user goes straight to the app.
  */
 public class RegisterActivity extends AppCompatActivity {
 
@@ -35,7 +34,7 @@ public class RegisterActivity extends AppCompatActivity {
 
     private TextInputLayout tilFullName, tilUsername, tilEmail, tilMobile, tilPassword, tilConfirmPassword;
     private TextInputEditText etFullName, etUsername, etEmail, etMobile, etPassword, etConfirmPassword;
-    private TextView tvRegisterTitle, tvRegisterSubtitle, tvPasswordLabel, tvConfirmPasswordLabel;
+    private TextView tvRegisterTitle, tvRegisterSubtitle, tvUsernameLabel, tvPasswordLabel, tvConfirmPasswordLabel;
     private MaterialCheckBox cbTerms;
     private MaterialButton btnCreateAccount;
     private ImageButton btnBack;
@@ -69,6 +68,7 @@ public class RegisterActivity extends AppCompatActivity {
         this.etConfirmPassword = findViewById(R.id.etConfirmPassword);
         this.tvRegisterTitle = findViewById(R.id.tvRegisterTitle);
         this.tvRegisterSubtitle = findViewById(R.id.tvRegisterSubtitle);
+        this.tvUsernameLabel = findViewById(R.id.tvUsernameLabel);
         this.tvPasswordLabel = findViewById(R.id.tvPasswordLabel);
         this.tvConfirmPasswordLabel = findViewById(R.id.tvConfirmPasswordLabel);
         this.cbTerms = findViewById(R.id.cbTerms);
@@ -85,7 +85,7 @@ public class RegisterActivity extends AppCompatActivity {
         if (isGoogleMode() && savedInstanceState == null) {
             showGoogleMode(intent.getStringExtra(GOOGLE_NAME_KEY), intent.getStringExtra(GOOGLE_EMAIL_KEY));
         } else if (isGoogleMode()) {
-            hidePasswordFields(); // screen rotated: the typed text is restored by Android
+            hideGoogleModeFields(); // screen rotated: the typed text is restored by Android
         }
 
         btnCreateAccount.setOnClickListener(v -> attemptRegister());
@@ -97,42 +97,25 @@ public class RegisterActivity extends AppCompatActivity {
         return googleUid != null;
     }
 
-    // "Finish signing up": fill in what Google gave us and hide the password fields
+    // "Finish signing up": fill in what Google gave us; the username and password fields are not needed
     private void showGoogleMode(String googleName, String googleEmail) {
-        tvRegisterTitle.setText(R.string.register_google_title);
-        tvRegisterSubtitle.setText(R.string.register_google_subtitle);
-        btnCreateAccount.setText(R.string.register_google_button);
-
         etFullName.setText(googleName);
         etEmail.setText(googleEmail);
-        etUsername.setText(suggestUsername(googleEmail));
-        hidePasswordFields();
+        hideGoogleModeFields();
         etMobile.requestFocus();
     }
 
-    private void hidePasswordFields() {
+    private void hideGoogleModeFields() {
+        tvRegisterTitle.setText(R.string.register_google_title);
+        tvRegisterSubtitle.setText(R.string.register_google_subtitle);
+        btnCreateAccount.setText(R.string.register_google_button);
         etEmail.setEnabled(false); // it must stay the Google account's email
+        tvUsernameLabel.setVisibility(View.GONE);  // made from the email automatically
+        tilUsername.setVisibility(View.GONE);
         tvPasswordLabel.setVisibility(View.GONE);
         tilPassword.setVisibility(View.GONE);
         tvConfirmPasswordLabel.setVisibility(View.GONE);
         tilConfirmPassword.setVisibility(View.GONE);
-    }
-
-    // "Juan.Dela-Cruz99@gmail.com" -> "juan.delacruz99" (4-20 letters, numbers, dots or underscores)
-    private static String suggestUsername(String email) {
-        String name = email == null ? "" : email;
-        int at = name.indexOf('@');
-        if (at > 0) {
-            name = name.substring(0, at);
-        }
-        name = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._]", "");
-        if (name.length() > 20) {
-            name = name.substring(0, 20);
-        }
-        while (name.length() < 4) {
-            name = name + "0";
-        }
-        return name;
     }
 
     private void attemptRegister() {
@@ -150,10 +133,11 @@ public class RegisterActivity extends AppCompatActivity {
             valid = false;
         }
 
-        if (username.isEmpty()) {
+        // Google sign-ups get a username made from their email, so it is only checked for normal sign-ups
+        if (!isGoogleMode() && username.isEmpty()) {
             tilUsername.setError(getString(R.string.error_required));
             valid = false;
-        } else if (!UserManager.isValidUsername(username)) {
+        } else if (!isGoogleMode() && !UserManager.isValidUsername(username)) {
             tilUsername.setError(getString(R.string.error_username_format));
             valid = false;
         }
@@ -218,7 +202,9 @@ public class RegisterActivity extends AppCompatActivity {
             }
 
             if (isGoogleMode()) {
-                // Signed up and logged in with Google: go straight to the app
+                // Signed up and logged in with Google: show the new username, then go straight to the app
+                Toast.makeText(this, getString(R.string.register_google_done, result.getUser().getUsername()),
+                        Toast.LENGTH_LONG).show();
                 Intent main = new Intent(this, MainActivity.class);
                 main.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(main);
