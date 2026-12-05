@@ -3,6 +3,7 @@ package com.itismob.s02.mco2.lgroup3.p2pedia;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -21,6 +22,7 @@ public class LoginActivity extends AppCompatActivity {
 
     public static final String USERNAME_KEY = "USERNAME_KEY";
 
+    private View root;
     private TextInputLayout tilUsername, tilPassword;
     private TextInputEditText etUsername, etPassword;
     private MaterialCheckBox cbRememberMe;
@@ -42,17 +44,12 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        this.userManager = new UserManager(this);
-
-        // "Remember me": skip the log in screen
-        if (userManager.shouldAutoLogin()) {
-            goToMain();
-            return;
-        }
-
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_login);
-        FormUtils.applyWindowInsets(findViewById(R.id.main));
+        this.root = findViewById(R.id.main);
+        FormUtils.applyWindowInsets(root);
+
+        this.userManager = new UserManager(this);
 
         // Instantiate the views
         this.tilUsername = findViewById(R.id.tilUsername);
@@ -93,6 +90,22 @@ public class LoginActivity extends AppCompatActivity {
 
         btnOtherWays.setOnClickListener(v ->
                 startActivity(new Intent(LoginActivity.this, SocialLoginActivity.class)));
+
+        // "Remember me": if this device has a remembered session, skip the log in screen.
+        // The form stays hidden while the database is checked, so it does not flash.
+        if (userManager.hasSession()) {
+            root.setVisibility(View.INVISIBLE);
+            userManager.checkRememberedLogin(user -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (user != null) {
+                    goToMain();
+                } else {
+                    root.setVisibility(View.VISIBLE); // not remembered or expired: log in again
+                }
+            });
+        }
     }
 
     private void attemptLogin() {
@@ -112,7 +125,6 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        // Check the username and password in UserDatabase
         btnLogin.setEnabled(false); // no double taps while the password is checked
         userManager.login(username, password, cbRememberMe.isChecked(), result -> {
             if (isFinishing() || isDestroyed()) {

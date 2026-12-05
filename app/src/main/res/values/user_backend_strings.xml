@@ -2,5 +2,8 @@
 <!-- Messages for the user database (UserDatabase / UserManager) -->
 <resources>
     <string name="error_email_taken">That email is already used by another account</string>
+    <string name="error_code_expired">That code has expired. Tap Resend code to get a new one.</string>
+    <string name="error_code_too_many">Too many wrong tries. Tap Resend code to get a new one.</string>
+    <string name="error_reset_expired">Your reset session expired. Please request a new code.</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
 </resources>

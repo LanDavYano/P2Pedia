@@ -18,11 +18,12 @@ import com.google.android.material.textfield.TextInputLayout;
 
 /*
  * Forgot password: enter username, choose SMS or Email, then send a 6-digit code.
+ * The code is saved (hashed) in UserDatabase and expires in 10 minutes.
  */
 public class ForgotPasswordActivity extends AppCompatActivity {
 
-    public static final String METHOD_SMS = "sms";
-    public static final String METHOD_EMAIL = "email";
+    public static final String METHOD_SMS = UserDatabase.METHOD_SMS;
+    public static final String METHOD_EMAIL = UserDatabase.METHOD_EMAIL;
 
     private TextInputLayout tilUsername;
     private TextInputEditText etUsername;
@@ -121,33 +122,37 @@ public class ForgotPasswordActivity extends AppCompatActivity {
             tilUsername.setError(getString(R.string.error_required));
             return;
         }
+
         btnSendCode.setEnabled(false);
-        userManager.getUser(username, user -> {
+        userManager.requestPasswordReset(username, selectedMethod, result -> {
             if (isFinishing() || isDestroyed()) {
                 return;
             }
             btnSendCode.setEnabled(true);
-            if (user == null) {
+
+            if (result.getStatus() == AuthResult.Status.USER_NOT_FOUND) {
                 tilUsername.setError(getString(R.string.error_username_not_found));
                 return;
             }
-            openCodeScreen(user);
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            User user = result.getUser();
+            String destination = METHOD_SMS.equals(selectedMethod)
+                    ? UserManager.maskMobile(user.getMobile())
+                    : UserManager.maskEmail(user.getEmail());
+
+            // TODO (Firebase): send the code by SMS/email. For now it is shown in a Toast for testing.
+            Toast.makeText(this, getString(R.string.demo_code_toast, result.getValue()), Toast.LENGTH_LONG).show();
+
+            // The code itself is NOT passed on: ResetCodeActivity checks it against the database
+            Intent intent = new Intent(ForgotPasswordActivity.this, ResetCodeActivity.class);
+            intent.putExtra(LoginActivity.USERNAME_KEY, user.getUsername());
+            intent.putExtra(ResetCodeActivity.DESTINATION_KEY, destination);
+            intent.putExtra(ResetCodeActivity.METHOD_KEY, selectedMethod);
+            startActivity(intent);
         });
-    }
-
-    private void openCodeScreen(User user) {
-        String destination = METHOD_SMS.equals(selectedMethod)
-                ? UserManager.maskMobile(user.getMobile())
-                : UserManager.maskEmail(user.getEmail());
-
-        // TODO (Firebase): send the code by SMS/email. For now it is shown in a Toast for testing.
-        String code = UserManager.generateCode();
-        Toast.makeText(this, getString(R.string.demo_code_toast, code), Toast.LENGTH_LONG).show();
-
-        Intent intent = new Intent(ForgotPasswordActivity.this, ResetCodeActivity.class);
-        intent.putExtra(LoginActivity.USERNAME_KEY, user.getUsername());
-        intent.putExtra(ResetCodeActivity.DESTINATION_KEY, destination);
-        intent.putExtra(ResetCodeActivity.CODE_KEY, code);
-        startActivity(intent);
     }
 }

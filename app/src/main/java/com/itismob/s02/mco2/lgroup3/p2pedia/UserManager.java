@@ -10,8 +10,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /*
- * The account API used by the screens. Every database call runs UserDatabase on a background
- * thread and gives the answer back on the main thread through a callback (same approach as
+ * The account API used by the screens. Every call runs UserDatabase on a background thread
+ * and gives the answer back on the main thread through a callback (same approach as
  * GeocodingHelper / RouteSearchHelper), so the screens never freeze while hashing or querying.
  *
  * Example:
@@ -19,8 +19,8 @@ import java.util.concurrent.Executors;
  *           if (result.isSuccess()) goToMain();
  *       });
  *
- * Accounts are in UserDatabase. This device remembers who is logged in
- * (SharedPreferences "p2pedia_session").
+ * This device only keeps the session token (SharedPreferences "p2pedia_session").
+ * The accounts, sessions and reset codes are in UserDatabase.
  */
 public class UserManager {
 
@@ -29,7 +29,7 @@ public class UserManager {
     }
 
     public interface UserCallback {
-        void onResult(User user);           // null when there is no such user / nobody logged in
+        void onResult(User user);           // null when there is no such user / no valid session
     }
 
     public interface BooleanCallback {
@@ -37,8 +37,7 @@ public class UserManager {
     }
 
     private static final String PREFS_SESSION = "p2pedia_session";
-    private static final String KEY_LOGGED_IN_USER = "logged_in_user";
-    private static final String KEY_REMEMBER_ME = "remember_me";
+    private static final String KEY_SESSION_TOKEN = "session_token";
 
     public static final String DISCOUNT_NONE = "none";
     public static final String DISCOUNT_STUDENT = "student";
@@ -69,48 +68,58 @@ public class UserManager {
         runAsync(() -> database.registerUser(user, password), callback);
     }
 
-    // SUCCESS (now logged in) or INVALID_CREDENTIALS
+    // SUCCESS (session started) or INVALID_CREDENTIALS
     public void login(String username, String password, boolean rememberMe, ResultCallback callback) {
         runAsync(() -> {
             User user = database.checkCredentials(username, password);
             if (user == null) {
                 return AuthResult.failure(AuthResult.Status.INVALID_CREDENTIALS);
             }
-            sessionPrefs.edit()
-                    .putString(KEY_LOGGED_IN_USER, user.getUsername())
-                    .putBoolean(KEY_REMEMBER_ME, rememberMe)
-                    .apply();
+            database.deleteSession(getSessionToken()); // replace any older session on this device
+            saveSessionToken(database.createSession(user.getUsername(), rememberMe));
             return AuthResult.success(user);
         }, callback);
     }
 
-    // Quick check without the database: is someone logged in on this device?
-    public boolean hasSession() {
-        return sessionPrefs.getString(KEY_LOGGED_IN_USER, null) != null;
-    }
-
-    // "Remember me" was ticked at the last log in
-    public boolean shouldAutoLogin() {
-        return sessionPrefs.getBoolean(KEY_REMEMBER_ME, false) && hasSession();
-    }
-
-    // The logged-in user from the database, or null (then this device is logged out)
-    public void getLoggedInUser(UserCallback callback) {
-        String username = sessionPrefs.getString(KEY_LOGGED_IN_USER, null);
+    // "Remember me": the user if this device has a remembered session, otherwise null
+    public void checkRememberedLogin(UserCallback callback) {
+        String token = getSessionToken();
         runUserAsync(() -> {
-            User user = database.getUser(username);
+            User user = database.resumeRememberedSession(token);
             if (user == null) {
-                logout(); // e.g. an account saved before the database existed
+                clearSessionToken(token);
+            }
+            return user;
+        }, callback);
+    }
+
+    // Quick check without the database: does this device have a session token at all?
+    public boolean hasSession() {
+        return getSessionToken() != null;
+    }
+
+    // The logged-in user, or null if the session ended or expired
+    public void getLoggedInUser(UserCallback callback) {
+        String token = getSessionToken();
+        runUserAsync(() -> {
+            User user = database.getSessionUser(token);
+            if (user == null) {
+                clearSessionToken(token);
             }
             return user;
         }, callback);
     }
 
     public void logout() {
-        sessionPrefs.edit()
-                .remove(KEY_LOGGED_IN_USER)
-                .putBoolean(KEY_REMEMBER_ME, false)
-                .apply();
+        String token = getSessionToken();
+        sessionPrefs.edit().remove(KEY_SESSION_TOKEN).apply(); // logged out on this device right away
+        executor.execute(() -> {
+            try {
+                database.deleteSession(token);
+            } catch (RuntimeException ignored) {
+                // the session also expires by itself
+            }
+        });
     }
 
     /* ------------------------------------ Profile ------------------------------------ */
@@ -148,14 +157,33 @@ public class UserManager {
         });
     }
 
-    // SUCCESS or WRONG_OLD_PASSWORD
+    // SUCCESS or WRONG_OLD_PASSWORD. Other devices are logged out; this one stays logged in.
     public void changePassword(String username, String oldPassword, String newPassword, ResultCallback callback) {
-        runAsync(() -> database.changePassword(username, oldPassword, newPassword), callback);
+        String token = getSessionToken();
+        runAsync(() -> database.changePassword(username, oldPassword, newPassword, token), callback);
     }
 
-    // New password after the reset code (Forgot password). SUCCESS or USER_NOT_FOUND
-    public void setPassword(String username, String newPassword, ResultCallback callback) {
-        runAsync(() -> database.setPassword(username, newPassword), callback);
+    /* -------------------------------- Forgot password -------------------------------- */
+
+    // SUCCESS with the user and the 6-digit code in getValue(), or USER_NOT_FOUND
+    public void requestPasswordReset(String username, String method, ResultCallback callback) {
+        runAsync(() -> database.createResetCode(username, method), callback);
+    }
+
+    // SUCCESS with the reset token in getValue(), or CODE_WRONG / CODE_EXPIRED / TOO_MANY_ATTEMPTS
+    public void verifyResetCode(String username, String code, ResultCallback callback) {
+        runAsync(() -> database.verifyResetCode(username, code), callback);
+    }
+
+    // SUCCESS (logged out everywhere) or CODE_EXPIRED
+    public void resetPassword(String username, String resetToken, String newPassword, ResultCallback callback) {
+        runAsync(() -> {
+            AuthResult result = database.resetPassword(username, resetToken, newPassword);
+            if (result.isSuccess()) {
+                clearSessionToken(getSessionToken());
+            }
+            return result;
+        }, callback);
     }
 
     /* ----------------------------- Validation / formatting ----------------------------- */
@@ -232,5 +260,24 @@ public class UserManager {
             final User answer = user;
             mainHandler.post(() -> callback.onResult(answer));
         });
+    }
+
+    private String getSessionToken() {
+        return sessionPrefs.getString(KEY_SESSION_TOKEN, null);
+    }
+
+    private void saveSessionToken(String token) {
+        sessionPrefs.edit()
+                .putString(KEY_SESSION_TOKEN, token)
+                .remove("logged_in_user")   // old keys from before database sessions
+                .remove("remember_me")
+                .apply();
+    }
+
+    // Only clears the saved token if it is still the same one (a newer log-in is left alone)
+    private void clearSessionToken(String token) {
+        if (token != null && token.equals(getSessionToken())) {
+            sessionPrefs.edit().remove(KEY_SESSION_TOKEN).apply();
+        }
     }
 }
