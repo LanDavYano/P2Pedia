@@ -1,6 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+// EmailJS keys live in local.properties (never committed). Each groupmate adds them on their own computer.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun localValue(key: String): String = "\"" + localProperties.getProperty(key, "") + "\""
 
 android {
     namespace = "com.itismob.s02.mco2.lgroup3.p2pedia"
@@ -16,6 +26,16 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Used by EmailCodeSender to email the password reset code
+        buildConfigField("String", "EMAILJS_SERVICE_ID", localValue("emailjs.serviceId"))
+        buildConfigField("String", "EMAILJS_TEMPLATE_ID", localValue("emailjs.templateId"))
+        buildConfigField("String", "EMAILJS_PUBLIC_KEY", localValue("emailjs.publicKey"))
+        buildConfigField("String", "EMAILJS_PRIVATE_KEY", localValue("emailjs.privateKey"))
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

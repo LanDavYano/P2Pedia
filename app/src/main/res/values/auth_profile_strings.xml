@@ -53,8 +53,8 @@
     <string name="register_success">Account created. You can now log in.</string>
 
     <string name="forgot_title">Forgot your password?</string>
-    <string name="forgot_subtitle">Enter your username, then choose where we should send a 6-digit reset code.</string>
-    <string name="forgot_send_via">Send the code via</string>
+    <string name="forgot_subtitle">Enter your username and we’ll email you a 6-digit reset code.</string>
+    <string name="forgot_send_via">We’ll send the code to</string>
     <string name="forgot_sms">Text message (SMS)</string>
     <string name="forgot_email">Email</string>
     <string name="forgot_send_code">Send code</string>
@@ -70,8 +70,8 @@
     <string name="reset_code_didnt_get">Didn’t get it?</string>
     <string name="reset_code_resend_in">Resend in %1$s</string>
     <string name="reset_code_resend"><u>Resend code</u></string>
-    <string name="reset_code_wrong_method">Wrong method?</string>
-    <string name="reset_code_switch_method"><u>Choose another method</u></string>
+    <string name="reset_code_wrong_method">Wrong account?</string>
+    <string name="reset_code_switch_method"><u>Go back</u></string>
     <string name="reset_code_verify">Verify code</string>
     <string name="error_code_incomplete">Enter all 6 digits</string>
     <string name="error_code_wrong">That code isn’t right. Try again.</string>
