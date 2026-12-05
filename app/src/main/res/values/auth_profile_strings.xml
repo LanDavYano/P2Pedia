@@ -28,7 +28,7 @@
     <string name="login_forgot_password"><u>Forgot password?</u></string>
     <string name="login_button">Log in</string>
     <string name="login_or">or</string>
-    <string name="login_other_ways">Other ways to log in</string>
+    <string name="login_google">Continue with Google</string>
     <string name="login_no_account">Don’t have an account?</string>
     <string name="login_register_link"><u>Register</u></string>
     <string name="login_error_invalid">Incorrect username or password</string>
@@ -86,15 +86,6 @@
     <string name="new_password_save">Save new password</string>
     <string name="new_password_saved">Password updated. Log in with your new password.</string>
 
-    <string name="social_title">Other ways to log in</string>
-    <string name="social_subtitle">Choose an account to continue. You’ll go to its sign-in page, then come right back to P2Pedia.</string>
-    <string name="social_continue_with">Continue with %1$s</string>
-    <string name="social_privacy">We never see your password. P2Pedia only receives your name and email to set up your account.</string>
-    <string name="connecting_title">Connecting to %1$s…</string>
-    <string name="connecting_subtitle">Hang tight while we open %1$s’s sign-in page. Finish signing in there and you’ll come right back to P2Pedia.</string>
-    <string name="connecting_secure">Secure connection · %1$s</string>
-    <string name="connecting_cancel">Cancel</string>
-    <string name="connecting_not_ready">%1$s sign-in isn’t connected yet. It will work once Firebase Auth is added.</string>
 
     <string name="profile_title">Profile</string>
     <string name="profile_verified">Verified</string>

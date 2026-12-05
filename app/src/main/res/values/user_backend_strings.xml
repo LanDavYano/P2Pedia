@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Messages for the user database (UserDatabase / UserManager) and the emailed reset code (EmailJS) -->
+<!-- Messages for the user database (UserDatabase / UserManager), the emailed reset code (EmailJS) and Google login -->
 <resources>
     <string name="error_email_taken">That email is already used by another account</string>
     <string name="error_code_expired">That code has expired. Tap Resend code to get a new one.</string>
@@ -10,4 +10,11 @@
     <string name="reset_code_sending">Sending a 6-digit code to %1$s…</string>
     <string name="reset_code_not_sent">We couldn’t send a code to %1$s.</string>
     <string name="error_email_send_failed">The email couldn’t be sent. Check your connection, then tap Resend code.</string>
+
+    <!-- Continue with Google -->
+    <string name="register_google_title">Finish signing up</string>
+    <string name="register_google_subtitle">Your Google account is connected. Choose a username and add your mobile number to finish.</string>
+    <string name="register_google_button">Finish sign up</string>
+    <string name="error_google_no_account">No Google account found on this phone. Add one in Settings → Accounts, then try again.</string>
+    <string name="error_google_failed">Google sign-in didn’t work. Check your connection and try again.</string>
 </resources>

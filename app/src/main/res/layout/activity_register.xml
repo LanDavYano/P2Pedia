@@ -152,6 +152,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
+            android:id="@+id/tvPasswordLabel"
             style="@style/P2P.Text.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -182,6 +183,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
+            android:id="@+id/tvConfirmPasswordLabel"
             style="@style/P2P.Text.Label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

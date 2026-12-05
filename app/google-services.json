@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "817374881419",
+    "project_id": "p2pedia-9240f",
+    "storage_bucket": "p2pedia-9240f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:817374881419:android:44fd9a2041f31f0326568e",
+        "android_client_info": {
+          "package_name": "com.itismob.s02.mco2.lgroup3.p2pedia"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "817374881419-9fs2chtvautrp9lcfe4128a5gk7kd99l.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.itismob.s02.mco2.lgroup3.p2pedia",
+            "certificate_hash": "e8421e7608e0d51669ef462231ae259f0d79a835"
+          }
+        },
+        {
+          "client_id": "817374881419-5r7svnq526ip315pm8fc7odc4ko72ckg.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCXbPP-ZULFY0vB84H2oQ77ZzesR9byHHo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "817374881419-5r7svnq526ip315pm8fc7odc4ko72ckg.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -77,9 +77,32 @@ public class UserManager {
             if (user == null) {
                 return AuthResult.failure(AuthResult.Status.INVALID_CREDENTIALS);
             }
-            database.deleteSession(getSessionToken()); // replace any older session on this device
-            saveSessionToken(database.createSession(user.getUsername(), rememberMe));
+            startSession(user, rememberMe);
             return AuthResult.success(user);
+        }, callback);
+    }
+
+    // "Continue with Google" (account already checked by GoogleSignInHelper).
+    // SUCCESS (session started), or USER_NOT_FOUND when this Google account must finish signing up first
+    public void loginWithGoogle(GoogleSignInHelper.GoogleAccount account, boolean rememberMe, ResultCallback callback) {
+        runAsync(() -> {
+            AuthResult found = database.findGoogleUser(account.uid, account.email);
+            if (found.isSuccess()) {
+                startSession(found.getUser(), rememberMe);
+            }
+            return found;
+        }, callback);
+    }
+
+    // "Finish signing up" for a new Google user: creates the account, linked to Google, and logs in.
+    // SUCCESS, USERNAME_TAKEN or EMAIL_TAKEN
+    public void registerWithGoogle(User user, String googleUid, boolean rememberMe, ResultCallback callback) {
+        runAsync(() -> {
+            AuthResult created = database.registerGoogleUser(user, googleUid);
+            if (created.isSuccess()) {
+                startSession(created.getUser(), rememberMe);
+            }
+            return created;
         }, callback);
     }
 
@@ -278,6 +301,12 @@ public class UserManager {
             final User answer = user;
             mainHandler.post(() -> callback.onResult(answer));
         });
+    }
+
+    // Runs on the background thread: replaces any older session on this device with a new one
+    private void startSession(User user, boolean rememberMe) {
+        database.deleteSession(getSessionToken());
+        saveSessionToken(database.createSession(user.getUsername(), rememberMe));
     }
 
     private String getSessionToken() {
