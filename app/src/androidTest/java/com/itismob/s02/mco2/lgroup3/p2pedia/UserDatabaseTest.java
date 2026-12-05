@@ -175,7 +175,7 @@ public class UserDatabaseTest {
         }
     }
 
-    @Test public void upgradeFromVersion1KeepsAccounts() {
+    @Test public void upgradeFromVersion1KeepsAccounts() {   // runs onUpgrade 1 -> 3
         // A phone that ran the SCRUM-10 build has only the users table (version 1)
         database.close();
         context.deleteDatabase(name);
@@ -198,6 +198,7 @@ public class UserDatabaseTest {
         String token = database.createSession("juan.dela", true);
         assertEquals("juan.dela", database.resumeRememberedSession(token).getUsername());
         assertTrue(database.createResetCode("juan.dela", UserDatabase.METHOD_SMS).isSuccess());
+        assertEquals("juan.dela", database.findGoogleUser("google-uid-1", "juan@example.com").getUser().getUsername());
     }
 
     @Test public void undeliveredEmailCodeIsCancelled() {
@@ -205,5 +206,44 @@ public class UserDatabaseTest {
         String code = database.createResetCode("juan.dela", UserDatabase.METHOD_EMAIL).getValue();
         database.cancelReset("juan.dela");   // EmailJS could not send it
         assertEquals(AuthResult.Status.CODE_EXPIRED, database.verifyResetCode("juan.dela", code).getStatus());
+    }
+
+    @Test public void googleLoginLinksExistingAccountByEmail() {
+        database.registerUser(juan(), "password1");   // juan@example.com
+        AuthResult first = database.findGoogleUser("google-uid-1", "JUAN@example.com");
+        assertTrue(first.isSuccess());
+        assertEquals("juan.dela", first.getUser().getUsername());
+        // Linked now: found by Google ID even if the email in P2Pedia changes later
+        User user = database.getUser("juan.dela");
+        user.setEmail("juan.new@example.com");
+        assertTrue(database.updateProfile(user).isSuccess());
+        assertEquals("juan.dela", database.findGoogleUser("google-uid-1", "juan@example.com").getUser().getUsername());
+        assertNotNull(database.checkCredentials("juan.dela", "password1"));   // the password still works too
+    }
+
+    @Test public void newGoogleUserFinishesSignUpOnce() {
+        assertEquals(AuthResult.Status.USER_NOT_FOUND,
+                database.findGoogleUser("google-uid-2", "maria@example.com").getStatus());
+
+        User maria = new User("maria.c", "Maria Clara", "maria@example.com", "9179999999");
+        AuthResult created = database.registerGoogleUser(maria, "google-uid-2");
+        assertTrue(created.isSuccess());
+        assertEquals("maria.c", database.findGoogleUser("google-uid-2", null).getUser().getUsername());
+
+        // The same Google account cannot get a second P2Pedia account, and nothing is left behind
+        User again = new User("maria.two", "Maria Clara", "maria2@example.com", "9178888888");
+        assertEquals(AuthResult.Status.EMAIL_TAKEN, database.registerGoogleUser(again, "google-uid-2").getStatus());
+        assertNull(database.getUser("maria.two"));
+
+        // A username or email that is taken is still rejected
+        User taken = new User("Maria.C", "Other", "other@example.com", "9177777777");
+        assertEquals(AuthResult.Status.USERNAME_TAKEN, database.registerGoogleUser(taken, "google-uid-3").getStatus());
+    }
+
+    @Test public void accountLinkedToOneGoogleAccountIsNotTakenByAnother() {
+        database.registerUser(juan(), "password1");
+        assertTrue(database.findGoogleUser("google-uid-1", "juan@example.com").isSuccess());
+        assertEquals(AuthResult.Status.USER_NOT_FOUND,
+                database.findGoogleUser("google-uid-other", "juan@example.com").getStatus());
     }
 }

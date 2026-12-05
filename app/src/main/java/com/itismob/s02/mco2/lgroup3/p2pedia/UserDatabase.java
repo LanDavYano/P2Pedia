@@ -10,7 +10,8 @@ import androidx.annotation.WorkerThread;
 import java.util.Locale;
 
 /**
- * Local user/account storage: accounts, log-in sessions ("Remember me") and password resets.
+ * Local user/account storage: accounts, log-in sessions ("Remember me"), password resets and the
+ * Google account linked to each P2Pedia account ("Continue with Google").
  * Same approach as DirectoryDatabase: call database methods on a background executor
  * (UserManager does this). Uses its own file, separate from the terminal/agency directory.
  *
@@ -19,8 +20,8 @@ import java.util.Locale;
  */
 public final class UserDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "p2pedia_users.db";
-    // 1 = users (SCRUM-10). 2 = + sessions and password_resets (SCRUM-11)
-    private static final int DATABASE_VERSION = 2;
+    // 1 = users (SCRUM-10). 2 = + sessions and password_resets (SCRUM-11). 3 = + users.google_uid (Google login)
+    private static final int DATABASE_VERSION = 3;
     private static volatile UserDatabase instance;
 
     // How long things stay valid
@@ -67,8 +68,15 @@ public final class UserDatabase extends SQLiteOpenHelper {
                 + "discount_status TEXT NOT NULL DEFAULT 'none' CHECK(discount_status IN ('none', 'pending', 'approved')), "
                 + "discount_info TEXT NOT NULL DEFAULT '', "
                 + "route_alerts INTEGER NOT NULL DEFAULT 1 CHECK(route_alerts IN (0, 1)), "
-                + "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+                + "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+                + "google_uid TEXT)");                     // Firebase ID of the linked Google account
         createSessionAndResetTables(db);
+        createGoogleIndex(db);
+    }
+
+    // Version 3: at most one P2Pedia account per Google account (NULLs are allowed many times)
+    private static void createGoogleIndex(SQLiteDatabase db) {
+        db.execSQL("CREATE UNIQUE INDEX user_google_index ON users(google_uid)");
     }
 
     // Version 2 tables. Also run by onUpgrade for phones that already have the version 1 file.
@@ -96,7 +104,11 @@ public final class UserDatabase extends SQLiteOpenHelper {
         if (oldVersion < 2) {
             createSessionAndResetTables(db);   // 1 -> 2: Remember me sessions and password resets
         }
-        if (newVersion > 2) {
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE users ADD COLUMN google_uid TEXT");   // 2 -> 3: Google login
+            createGoogleIndex(db);
+        }
+        if (newVersion > 3) {
             // Fail safely instead of dropping tables and losing registered accounts.
             throw new IllegalStateException("Missing user database migration from " + oldVersion + " to " + newVersion);
         }
@@ -207,6 +219,60 @@ public final class UserDatabase extends SQLiteOpenHelper {
             db.endTransaction();
         }
         return AuthResult.success(getUser(normalized));
+    }
+
+    /* ---------------------------------- Google login ---------------------------------- */
+
+    /**
+     * Finds the P2Pedia account for a verified Google account: first by its Google ID, then by email
+     * (a registered account with the same email is linked to Google on its first Google login).
+     * SUCCESS with the user, or USER_NOT_FOUND when this Google account needs to finish signing up.
+     */
+    @WorkerThread public AuthResult findGoogleUser(String googleUid, String email) {
+        if (isBlank(googleUid)) return AuthResult.failure(AuthResult.Status.USER_NOT_FOUND);
+        String username = null;
+        try (Cursor cursor = getReadableDatabase().query("users", new String[]{"username"},
+                "google_uid = ?", new String[]{googleUid}, null, null, null)) {
+            if (cursor.moveToFirst()) username = cursor.getString(0);
+        }
+        if (username == null && !isBlank(email)) {
+            try (Cursor cursor = getReadableDatabase().query("users", new String[]{"username"},
+                    "email = ? AND google_uid IS NULL", new String[]{email.trim()}, null, null, null)) {
+                if (cursor.moveToFirst()) username = cursor.getString(0);
+            }
+            if (username != null) {
+                ContentValues values = new ContentValues();
+                values.put("google_uid", googleUid);
+                values.put("updated_at", now());
+                getWritableDatabase().update("users", values, "username = ?", new String[]{username});
+            }
+        }
+        return username == null ? AuthResult.failure(AuthResult.Status.USER_NOT_FOUND)
+                : AuthResult.success(getUser(username));
+    }
+
+    /**
+     * Creates an account for a Google user (after "Finish signing up"). It gets a random password
+     * nobody knows; the user logs in with Google, or sets a password later with Forgot password.
+     * SUCCESS with the saved user, USERNAME_TAKEN or EMAIL_TAKEN.
+     */
+    @WorkerThread public AuthResult registerGoogleUser(User user, String googleUid) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();   // the account and its Google link are saved together, or not at all
+        try {
+            AuthResult result = registerUser(user, PasswordHasher.newToken());
+            if (!result.isSuccess()) return result;
+            ContentValues values = new ContentValues();
+            values.put("google_uid", googleUid);
+            db.update("users", values, "username = ?", new String[]{result.getUser().getUsername()});
+            db.setTransactionSuccessful();
+        } catch (SQLiteConstraintException e) {
+            // This Google account is already linked to another P2Pedia account
+            return AuthResult.failure(AuthResult.Status.EMAIL_TAKEN);
+        } finally {
+            db.endTransaction();
+        }
+        return AuthResult.success(getUser(user.getUsername()));
     }
 
     /* ------------------------------ Sessions (Remember me) ------------------------------ */
