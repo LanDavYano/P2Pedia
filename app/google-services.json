@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "817374881419-8g5k94dv4rvdnjuvruuje6tuus2b5rj9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.itismob.s02.mco2.lgroup3.p2pedia",
+            "certificate_hash": "a5103d5d27b3b7346207680fbf3a9b7192b68387"
+          }
+        },
+        {
           "client_id": "817374881419-9fs2chtvautrp9lcfe4128a5gk7kd99l.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
