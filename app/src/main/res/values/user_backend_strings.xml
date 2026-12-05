@@ -13,8 +13,20 @@
 
     <!-- Continue with Google -->
     <string name="register_google_title">Finish signing up</string>
-    <string name="register_google_subtitle">Your Google account is connected. Choose a username and add your mobile number to finish.</string>
+    <string name="register_google_subtitle">Your Google account is connected. Add your mobile number to finish.</string>
     <string name="register_google_button">Finish sign up</string>
     <string name="error_google_no_account">No Google account found on this phone. Add one in Settings → Accounts, then try again.</string>
     <string name="error_google_failed">Google sign-in didn’t work. Check your connection and try again.</string>
+    <string name="register_google_done">You’re signed up! Your username is %1$s.</string>
+
+    <!-- Log in with username OR email -->
+    <string name="label_username_or_email">Username or email</string>
+    <string name="hint_username_or_email">Enter your username or email</string>
+    <string name="login_error_invalid_any">Incorrect username, email or password</string>
+
+    <!-- Change password for Google sign-ups that have no password yet -->
+    <string name="set_password_title">Set a password</string>
+    <string name="set_password_subtitle">You signed up with Google, so your account has no password yet. Set one to also log in with your email or username.</string>
+    <string name="set_password_button">Save password</string>
+    <string name="set_password_done">Password set. You can now also log in with your email or username.</string>
 </resources>

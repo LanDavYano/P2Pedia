@@ -21,7 +21,8 @@ import java.util.Locale;
 public final class UserDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "p2pedia_users.db";
     // 1 = users (SCRUM-10). 2 = + sessions and password_resets (SCRUM-11). 3 = + users.google_uid (Google login)
-    private static final int DATABASE_VERSION = 3;
+    // 4 = + users.has_password (Google sign-ups start without a password they know)
+    private static final int DATABASE_VERSION = 4;
     private static volatile UserDatabase instance;
 
     // How long things stay valid
@@ -35,7 +36,7 @@ public final class UserDatabase extends SQLiteOpenHelper {
     public static final String METHOD_EMAIL = "email";
 
     private static final String[] USER_COLUMNS = {"username", "full_name", "email", "mobile", "photo_uri",
-            "discount_type", "discount_status", "discount_info", "route_alerts", "created_at"};
+            "discount_type", "discount_status", "discount_info", "route_alerts", "created_at", "has_password"};
 
     public static UserDatabase getInstance(Context context) {
         if (instance == null) {
@@ -69,7 +70,8 @@ public final class UserDatabase extends SQLiteOpenHelper {
                 + "discount_info TEXT NOT NULL DEFAULT '', "
                 + "route_alerts INTEGER NOT NULL DEFAULT 1 CHECK(route_alerts IN (0, 1)), "
                 + "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
-                + "google_uid TEXT)");                     // Firebase ID of the linked Google account
+                + "google_uid TEXT, "                      // Firebase ID of the linked Google account
+                + "has_password INTEGER NOT NULL DEFAULT 1 CHECK(has_password IN (0, 1)))"); // 0 = Google sign-up, no password yet
         createSessionAndResetTables(db);
         createGoogleIndex(db);
     }
@@ -108,7 +110,11 @@ public final class UserDatabase extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE users ADD COLUMN google_uid TEXT");   // 2 -> 3: Google login
             createGoogleIndex(db);
         }
-        if (newVersion > 3) {
+        if (oldVersion < 4) {
+            // 3 -> 4: existing accounts keep their password (Google sign-ups from v3 can use Forgot password)
+            db.execSQL("ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1 CHECK(has_password IN (0, 1))");
+        }
+        if (newVersion > 4) {
             // Fail safely instead of dropping tables and losing registered accounts.
             throw new IllegalStateException("Missing user database migration from " + oldVersion + " to " + newVersion);
         }
@@ -140,12 +146,24 @@ public final class UserDatabase extends SQLiteOpenHelper {
         return AuthResult.success(getUser(username));
     }
 
-    /** Returns null when the username is absent. */
-    @WorkerThread public User getUser(String username) {
-        if (isBlank(username)) return null;
+    /** Accepts a username or an email (usernames never contain "@"). Returns null when absent. */
+    @WorkerThread public User getUser(String usernameOrEmail) {
+        String username = resolveUsername(usernameOrEmail);
+        if (username == null) return null;
         try (Cursor cursor = getReadableDatabase().query("users", USER_COLUMNS, "username = ?",
-                new String[]{normalizeUsername(username)}, null, null, null)) {
+                new String[]{username}, null, null, null)) {
             return cursor.moveToFirst() ? readUser(cursor) : null;
+        }
+    }
+
+    /** "Juan.Dela" -> "juan.dela"; "Juan@Gmail.com" -> the username of that email's account (or null). */
+    @WorkerThread String resolveUsername(String usernameOrEmail) {
+        if (isBlank(usernameOrEmail)) return null;
+        String value = usernameOrEmail.trim();
+        if (!value.contains("@")) return normalizeUsername(value);
+        try (Cursor cursor = getReadableDatabase().query("users", new String[]{"username"}, "email = ?",
+                new String[]{value}, null, null, null)) {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
         }
     }
 
@@ -190,21 +208,32 @@ public final class UserDatabase extends SQLiteOpenHelper {
         return getWritableDatabase().delete("users", "username = ?", new String[]{normalizeUsername(username)}) == 1;
     }
 
-    /** The user when the username and password match, otherwise null. */
-    @WorkerThread public User checkCredentials(String username, String password) {
-        if (isBlank(username) || password == null) return null;
-        try (Cursor cursor = getReadableDatabase().query("users", new String[]{"password_hash", "password_salt"},
-                "username = ?", new String[]{normalizeUsername(username)}, null, null, null)) {
-            if (!cursor.moveToFirst() || !PasswordHasher.matches(password, cursor.getString(1), cursor.getString(0))) {
+    /**
+     * The user when the username (or email) and password match, otherwise null.
+     * Accounts made with Google that never set a password cannot log in with a password.
+     */
+    @WorkerThread public User checkCredentials(String usernameOrEmail, String password) {
+        String username = resolveUsername(usernameOrEmail);
+        if (username == null || password == null) return null;
+        try (Cursor cursor = getReadableDatabase().query("users",
+                new String[]{"password_hash", "password_salt", "has_password"},
+                "username = ?", new String[]{username}, null, null, null)) {
+            if (!cursor.moveToFirst() || cursor.getInt(2) != 1
+                    || !PasswordHasher.matches(password, cursor.getString(1), cursor.getString(0))) {
                 return null;
             }
         }
         return getUser(username);
     }
 
-    /** SUCCESS, or WRONG_OLD_PASSWORD. Logs out every other device; keepToken's session stays. */
+    /**
+     * SUCCESS, or WRONG_OLD_PASSWORD. Logs out every other device; keepToken's session stays.
+     * A Google sign-up without a password sets its first password here (oldPassword is ignored).
+     */
     @WorkerThread public AuthResult changePassword(String username, String oldPassword, String newPassword, String keepToken) {
-        if (checkCredentials(username, oldPassword) == null) {
+        User user = getUser(username);
+        if (user == null) return AuthResult.failure(AuthResult.Status.USER_NOT_FOUND);
+        if (user.hasPassword() && checkCredentials(username, oldPassword) == null) {
             return AuthResult.failure(AuthResult.Status.WRONG_OLD_PASSWORD);
         }
         String normalized = normalizeUsername(username);
@@ -252,19 +281,25 @@ public final class UserDatabase extends SQLiteOpenHelper {
     }
 
     /**
-     * Creates an account for a Google user (after "Finish signing up"). It gets a random password
-     * nobody knows; the user logs in with Google, or sets a password later with Forgot password.
-     * SUCCESS with the saved user, USERNAME_TAKEN or EMAIL_TAKEN.
+     * Creates an account for a Google user (after "Finish signing up"). The username is made from the
+     * email automatically, and the account has no password yet (has_password = 0): the user logs in
+     * with Google, or sets a password in Change password and then also logs in with email/username.
+     * SUCCESS with the saved user, or EMAIL_TAKEN.
      */
     @WorkerThread public AuthResult registerGoogleUser(User user, String googleUid) {
         SQLiteDatabase db = getWritableDatabase();
+        String username;
         db.beginTransaction();   // the account and its Google link are saved together, or not at all
         try {
-            AuthResult result = registerUser(user, PasswordHasher.newToken());
+            // The username is made from the email automatically (juan.delacruz, juan.delacruz2, ...)
+            username = uniqueUsername(user.getEmail());
+            User withUsername = new User(username, user.getFullName(), user.getEmail(), user.getMobile());
+            AuthResult result = registerUser(withUsername, PasswordHasher.newToken());
             if (!result.isSuccess()) return result;
             ContentValues values = new ContentValues();
             values.put("google_uid", googleUid);
-            db.update("users", values, "username = ?", new String[]{result.getUser().getUsername()});
+            values.put("has_password", 0);   // the random password is never shown; they set one later
+            db.update("users", values, "username = ?", new String[]{username});
             db.setTransactionSuccessful();
         } catch (SQLiteConstraintException e) {
             // This Google account is already linked to another P2Pedia account
@@ -272,7 +307,23 @@ public final class UserDatabase extends SQLiteOpenHelper {
         } finally {
             db.endTransaction();
         }
-        return AuthResult.success(getUser(user.getUsername()));
+        return AuthResult.success(getUser(username));
+    }
+
+    /** A free username made from the email: 4-20 lowercase letters, numbers, dots or underscores. */
+    @WorkerThread String uniqueUsername(String email) {
+        String base = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+        int at = base.indexOf('@');
+        if (at >= 0) base = base.substring(0, at);
+        base = base.replaceAll("[^a-z0-9._]", "");
+        while (base.length() < 4) base = base + "0";
+        if (base.length() > 20) base = base.substring(0, 20);
+        String candidate = base;
+        for (int n = 2; usernameExists(candidate); n++) {
+            String suffix = String.valueOf(n);
+            candidate = base.substring(0, Math.min(base.length(), 20 - suffix.length())) + suffix;
+        }
+        return candidate;
     }
 
     /* ------------------------------ Sessions (Remember me) ------------------------------ */
@@ -439,6 +490,7 @@ public final class UserDatabase extends SQLiteOpenHelper {
         ContentValues values = new ContentValues();
         values.put("password_hash", PasswordHasher.hashPassword(newPassword, salt));
         values.put("password_salt", salt);
+        values.put("has_password", 1);
         values.put("updated_at", now());
         db.update("users", values, "username = ?", new String[]{username});
     }
@@ -461,6 +513,7 @@ public final class UserDatabase extends SQLiteOpenHelper {
         user.setDiscountIdInfo(cursor.getString(7));
         user.setRouteAlertsOn(cursor.getInt(8) == 1);
         user.setCreatedAt(cursor.getLong(9));
+        user.setHasPassword(cursor.getInt(10) == 1);
         return user;
     }
 

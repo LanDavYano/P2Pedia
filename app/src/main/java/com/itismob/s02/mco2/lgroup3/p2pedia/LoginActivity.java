@@ -23,6 +23,7 @@ public class LoginActivity extends AppCompatActivity {
     public static final String USERNAME_KEY = "USERNAME_KEY";
 
     private View root;
+    private TextView tvUsernameLabel;
     private TextInputLayout tilUsername, tilPassword;
     private TextInputEditText etUsername, etPassword;
     private MaterialCheckBox cbRememberMe;
@@ -54,6 +55,7 @@ public class LoginActivity extends AppCompatActivity {
         this.googleSignIn = new GoogleSignInHelper(this);
 
         // Instantiate the views
+        this.tvUsernameLabel = findViewById(R.id.tvUsernameLabel);
         this.tilUsername = findViewById(R.id.tilUsername);
         this.tilPassword = findViewById(R.id.tilPassword);
         this.etUsername = findViewById(R.id.etUsername);
@@ -63,6 +65,10 @@ public class LoginActivity extends AppCompatActivity {
         this.btnGoogle = findViewById(R.id.btnGoogle);
         this.tvForgotPassword = findViewById(R.id.tvForgotPassword);
         this.tvRegister = findViewById(R.id.tvRegister);
+
+        // Log in with the username OR the email of the account
+        tvUsernameLabel.setText(R.string.label_username_or_email);
+        etUsername.setHint(R.string.hint_username_or_email);
 
         String passedUsername = getIntent().getStringExtra(USERNAME_KEY);
         if (passedUsername != null) {
@@ -135,7 +141,7 @@ public class LoginActivity extends AppCompatActivity {
             if (result.isSuccess()) {
                 goToMain();
             } else if (result.getStatus() == AuthResult.Status.INVALID_CREDENTIALS) {
-                tilPassword.setError(getString(R.string.login_error_invalid));
+                tilPassword.setError(getString(R.string.login_error_invalid_any));
             } else {
                 Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
             }

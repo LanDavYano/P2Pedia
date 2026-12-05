@@ -175,7 +175,7 @@ public class UserDatabaseTest {
         }
     }
 
-    @Test public void upgradeFromVersion1KeepsAccounts() {   // runs onUpgrade 1 -> 3
+    @Test public void upgradeFromVersion1KeepsAccounts() {   // runs onUpgrade 1 -> 4
         // A phone that ran the SCRUM-10 build has only the users table (version 1)
         database.close();
         context.deleteDatabase(name);
@@ -199,6 +199,7 @@ public class UserDatabaseTest {
         assertEquals("juan.dela", database.resumeRememberedSession(token).getUsername());
         assertTrue(database.createResetCode("juan.dela", UserDatabase.METHOD_SMS).isSuccess());
         assertEquals("juan.dela", database.findGoogleUser("google-uid-1", "juan@example.com").getUser().getUsername());
+        assertTrue(database.getUser("juan.dela").hasPassword());   // upgraded accounts keep their password
     }
 
     @Test public void undeliveredEmailCodeIsCancelled() {
@@ -221,23 +222,51 @@ public class UserDatabaseTest {
         assertNotNull(database.checkCredentials("juan.dela", "password1"));   // the password still works too
     }
 
-    @Test public void newGoogleUserFinishesSignUpOnce() {
+    @Test public void newGoogleUserGetsAutomaticUsernameAndNoPassword() {
         assertEquals(AuthResult.Status.USER_NOT_FOUND,
                 database.findGoogleUser("google-uid-2", "maria@example.com").getStatus());
 
-        User maria = new User("maria.c", "Maria Clara", "maria@example.com", "9179999999");
+        // The username typed on the screen is ignored: it is made from the email
+        User maria = new User("", "Maria Clara", "maria@example.com", "9179999999");
         AuthResult created = database.registerGoogleUser(maria, "google-uid-2");
         assertTrue(created.isSuccess());
-        assertEquals("maria.c", database.findGoogleUser("google-uid-2", null).getUser().getUsername());
+        assertEquals("maria", created.getUser().getUsername());
+        assertFalse(created.getUser().hasPassword());
+        assertEquals("maria", database.findGoogleUser("google-uid-2", null).getUser().getUsername());
+
+        // Another "maria@..." gets the next free username
+        User other = new User("", "Maria Other", "maria@other.com", "9178888888");
+        assertEquals("maria2", database.registerGoogleUser(other, "google-uid-3").getUser().getUsername());
 
         // The same Google account cannot get a second P2Pedia account, and nothing is left behind
-        User again = new User("maria.two", "Maria Clara", "maria2@example.com", "9178888888");
+        User again = new User("", "Maria Clara", "maria.c@example.com", "9177777777");
         assertEquals(AuthResult.Status.EMAIL_TAKEN, database.registerGoogleUser(again, "google-uid-2").getStatus());
-        assertNull(database.getUser("maria.two"));
+        assertNull(database.getUser("maria.c@example.com"));
+    }
 
-        // A username or email that is taken is still rejected
-        User taken = new User("Maria.C", "Other", "other@example.com", "9177777777");
-        assertEquals(AuthResult.Status.USERNAME_TAKEN, database.registerGoogleUser(taken, "google-uid-3").getStatus());
+    @Test public void googleUserSetsPasswordWithoutOldOneThenLogsInWithEmail() {
+        database.registerGoogleUser(new User("", "Maria Clara", "maria@example.com", "9179999999"), "google-uid-2");
+        assertNull(database.checkCredentials("maria", ""));            // no password yet
+
+        // "Set a password": the old password is not needed the first time
+        assertTrue(database.changePassword("maria", "", "newpassword2", null).isSuccess());
+        assertTrue(database.getUser("maria").hasPassword());
+        assertNotNull(database.checkCredentials("MARIA@example.com", "newpassword2"));  // email works
+        assertNotNull(database.checkCredentials("maria", "newpassword2"));              // username works
+
+        // From now on, changing it needs the old password again
+        assertEquals(AuthResult.Status.WRONG_OLD_PASSWORD,
+                database.changePassword("maria", "", "another3", null).getStatus());
+    }
+
+    @Test public void normalAccountsCanLogInWithEmailToo() {
+        database.registerUser(juan(), "password1");
+        assertTrue(database.getUser("juan.dela").hasPassword());
+        assertEquals("juan.dela", database.checkCredentials("Juan@Example.com", "password1").getUsername());
+        assertNull(database.checkCredentials("juan@example.com", "wrong"));
+        assertNull(database.checkCredentials("nobody@example.com", "password1"));
+        assertEquals("juan.dela", database.getUser("juan@example.com").getUsername()); // Forgot password by email
+        assertTrue(database.createResetCode("juan@example.com", UserDatabase.METHOD_EMAIL).isSuccess());
     }
 
     @Test public void accountLinkedToOneGoogleAccountIsNotTakenByAnother() {
