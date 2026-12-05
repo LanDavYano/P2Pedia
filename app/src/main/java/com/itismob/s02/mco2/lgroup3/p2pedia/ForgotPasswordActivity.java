@@ -91,7 +91,21 @@ public class ForgotPasswordActivity extends AppCompatActivity {
     }
 
     private void updateDestinations() {
-        User user = userManager.getUser(FormUtils.text(etUsername));
+        String typed = FormUtils.text(etUsername);
+        if (typed.isEmpty()) {
+            showDestinations(null);
+            return;
+        }
+        userManager.getUser(typed, user -> {
+            // Ignore answers for text that has changed since (the user kept typing)
+            if (isFinishing() || isDestroyed() || !typed.equals(FormUtils.text(etUsername))) {
+                return;
+            }
+            showDestinations(user);
+        });
+    }
+
+    private void showDestinations(User user) {
         if (user == null) {
             tvSmsDestination.setText(R.string.forgot_enter_username_first);
             tvEmailDestination.setText(R.string.forgot_enter_username_first);
@@ -107,12 +121,21 @@ public class ForgotPasswordActivity extends AppCompatActivity {
             tilUsername.setError(getString(R.string.error_required));
             return;
         }
-        User user = userManager.getUser(username);
-        if (user == null) {
-            tilUsername.setError(getString(R.string.error_username_not_found));
-            return;
-        }
+        btnSendCode.setEnabled(false);
+        userManager.getUser(username, user -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnSendCode.setEnabled(true);
+            if (user == null) {
+                tilUsername.setError(getString(R.string.error_username_not_found));
+                return;
+            }
+            openCodeScreen(user);
+        });
+    }
 
+    private void openCodeScreen(User user) {
         String destination = METHOD_SMS.equals(selectedMethod)
                 ? UserManager.maskMobile(user.getMobile())
                 : UserManager.maskEmail(user.getEmail());

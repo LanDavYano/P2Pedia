@@ -1,5 +1,9 @@
 package com.itismob.s02.mco2.lgroup3.p2pedia;
 
+/*
+ * One row of the "users" table in UserDatabase (the password is never kept in this object).
+ * Usernames are stored in lowercase, so "Juan.Dela" and "juan.dela" are the same account.
+ */
 public class User {
     private String username;
     private String fullName;
@@ -9,6 +13,8 @@ public class User {
     private String discountType;
     private String discountStatus;
     private String discountIdInfo;
+    private boolean routeAlertsOn;
+    private long createdAt;      // milliseconds; 0 until the user is saved in the database
 
     public User(String username, String fullName, String email, String mobile) {
         this.username = username;
@@ -19,6 +25,20 @@ public class User {
         this.discountType = UserManager.DISCOUNT_NONE;
         this.discountStatus = UserManager.STATUS_NONE;
         this.discountIdInfo = "";
+        this.routeAlertsOn = true;
+        this.createdAt = 0;
+    }
+
+    // A separate copy, so a screen can edit it and keep the original if saving fails
+    public User copy() {
+        User copy = new User(username, fullName, email, mobile);
+        copy.photoUri = photoUri;
+        copy.discountType = discountType;
+        copy.discountStatus = discountStatus;
+        copy.discountIdInfo = discountIdInfo;
+        copy.routeAlertsOn = routeAlertsOn;
+        copy.createdAt = createdAt;
+        return copy;
     }
 
     public String getUsername() {
@@ -79,6 +99,22 @@ public class User {
 
     public void setDiscountIdInfo(String discountIdInfo) {
         this.discountIdInfo = discountIdInfo;
+    }
+
+    public boolean isRouteAlertsOn() {
+        return routeAlertsOn;
+    }
+
+    public void setRouteAlertsOn(boolean routeAlertsOn) {
+        this.routeAlertsOn = routeAlertsOn;
+    }
+
+    public long getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(long createdAt) {
+        this.createdAt = createdAt;
     }
 
     public String getInitials() {

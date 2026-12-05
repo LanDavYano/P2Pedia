@@ -15,6 +15,7 @@ import com.google.android.material.textfield.TextInputLayout;
 
 /*
  * Change password (Profile > Account > Change password).
+ * The old password is checked in UserDatabase; other devices are logged out, this one stays.
  */
 public class ChangePasswordActivity extends AppCompatActivity {
 
@@ -35,11 +36,6 @@ public class ChangePasswordActivity extends AppCompatActivity {
         FormUtils.applyWindowInsets(findViewById(R.id.main));
 
         this.userManager = new UserManager(this);
-        this.user = userManager.getLoggedInUser();
-        if (user == null) {
-            finish();
-            return;
-        }
 
         // Instantiate the views
         this.tilOldPassword = findViewById(R.id.tilOldPassword);
@@ -57,20 +53,40 @@ public class ChangePasswordActivity extends AppCompatActivity {
         btnUpdatePassword.setOnClickListener(v -> updatePassword());
         btnBack.setOnClickListener(v -> finish());
         tvForgotOldPassword.setOnClickListener(v -> {
+            if (user == null) {
+                return;
+            }
             Intent intent = new Intent(ChangePasswordActivity.this, ForgotPasswordActivity.class);
             intent.putExtra(LoginActivity.USERNAME_KEY, user.getUsername());
             startActivity(intent);
         });
+
+        // Load the logged-in user from the database
+        btnUpdatePassword.setEnabled(false);
+        userManager.getLoggedInUser(loggedIn -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            if (loggedIn == null) {
+                finish(); // session ended; the Profile tab sends the user to Log in
+                return;
+            }
+            this.user = loggedIn;
+            btnUpdatePassword.setEnabled(true);
+        });
     }
 
     private void updatePassword() {
+        if (user == null) {
+            return;
+        }
         String oldPassword = etOldPassword.getText() == null ? "" : etOldPassword.getText().toString();
         String newPassword = etNewPassword.getText() == null ? "" : etNewPassword.getText().toString();
         String confirm = etConfirmNewPassword.getText() == null ? "" : etConfirmNewPassword.getText().toString();
 
         boolean valid = true;
-        if (!userManager.checkPassword(user.getUsername(), oldPassword)) {
-            tilOldPassword.setError(getString(R.string.error_old_password));
+        if (oldPassword.isEmpty()) {
+            tilOldPassword.setError(getString(R.string.error_required));
             valid = false;
         }
         if (!UserManager.isValidPassword(newPassword)) {
@@ -85,8 +101,23 @@ public class ChangePasswordActivity extends AppCompatActivity {
             return;
         }
 
-        userManager.setPassword(user.getUsername(), newPassword);
-        Toast.makeText(this, R.string.change_password_done, Toast.LENGTH_SHORT).show();
-        finish();
+        btnUpdatePassword.setEnabled(false);
+        userManager.changePassword(user.getUsername(), oldPassword, newPassword, result -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            btnUpdatePassword.setEnabled(true);
+
+            if (result.getStatus() == AuthResult.Status.WRONG_OLD_PASSWORD) {
+                tilOldPassword.setError(getString(R.string.error_old_password));
+                return;
+            }
+            if (!result.isSuccess()) {
+                Toast.makeText(this, R.string.error_generic, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Toast.makeText(this, R.string.change_password_done, Toast.LENGTH_SHORT).show();
+            finish();
+        });
     }
 }
