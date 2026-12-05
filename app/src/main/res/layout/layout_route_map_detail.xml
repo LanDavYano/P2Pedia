@@ -73,13 +73,11 @@
                     android:layout_height="wrap_content"
                     android:text="@string/route_preview_map" />
 
-                <ImageView
+                <org.osmdroid.views.MapView
+                    android:id="@+id/mapViewRoute"
                     android:layout_width="match_parent"
-                    android:layout_height="104dp"
-                    android:layout_marginTop="8dp"
-                    android:src="@drawable/route_preview_line"
-                    android:scaleType="fitXY"
-                    android:importantForAccessibility="no" />
+                    android:layout_height="220dp"
+                    android:layout_marginTop="8dp" />
 
                 <TextView
                     style="@style/P2P.Text.Caption"

@@ -1,6 +1,9 @@
 package com.itismob.s02.mco2.lgroup3.p2pedia;
 
+import android.content.Context;
+import android.graphics.Color;
 import android.os.Bundle;
+
 import android.view.View;
 import android.view.Gravity;
 import android.widget.LinearLayout;
@@ -8,22 +11,70 @@ import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.widget.NestedScrollView;
+
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
+
+import org.osmdroid.config.Configuration;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.BoundingBox;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Polyline;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Binds the selected-route layout using sample values only. */
+/** Binds the selected-route layout using OSRM map rendering and route details. */
 public class SelectedRouteSection {
+    private static final Map<String, double[]> KNOWN_LOCATIONS = new HashMap<>();
+    static {
+        KNOWN_LOCATIONS.put("pitx", new double[]{14.5105, 120.9912});
+        KNOWN_LOCATIONS.put("parañaque", new double[]{14.5105, 120.9912});
+        KNOWN_LOCATIONS.put("one ayala", new double[]{14.5504, 121.0282});
+        KNOWN_LOCATIONS.put("ayala", new double[]{14.5504, 121.0282});
+        KNOWN_LOCATIONS.put("trinoma", new double[]{14.6531, 121.0333});
+        KNOWN_LOCATIONS.put("araneta city", new double[]{14.6207, 121.0535});
+        KNOWN_LOCATIONS.put("cubao", new double[]{14.6207, 121.0535});
+        KNOWN_LOCATIONS.put("sm north edsa", new double[]{14.6565, 121.0305});
+        KNOWN_LOCATIONS.put("valenzuela gateway", new double[]{14.7006, 120.9936});
+        KNOWN_LOCATIONS.put("alabang", new double[]{14.4170, 121.0402});
+        KNOWN_LOCATIONS.put("bgc", new double[]{14.5508, 121.0537});
+        KNOWN_LOCATIONS.put("lawton", new double[]{14.5937, 120.9788});
+        KNOWN_LOCATIONS.put("greenbelt", new double[]{14.5526, 121.0205});
+        KNOWN_LOCATIONS.put("clark", new double[]{15.1858, 120.5597});
+        KNOWN_LOCATIONS.put("sm fairview", new double[]{14.7351, 121.0583});
+        KNOWN_LOCATIONS.put("sm megamall", new double[]{14.5843, 121.0568});
+        KNOWN_LOCATIONS.put("santa rosa", new double[]{14.2403, 121.0664});
+        KNOWN_LOCATIONS.put("biñan", new double[]{14.3382, 121.0827});
+        KNOWN_LOCATIONS.put("pacita", new double[]{14.3541, 121.0587});
+        KNOWN_LOCATIONS.put("naia", new double[]{14.5186, 121.0123});
+        KNOWN_LOCATIONS.put("robinsons galleria", new double[]{14.5888, 121.0592});
+        KNOWN_LOCATIONS.put("pasay", new double[]{14.5378, 121.0014});
+        KNOWN_LOCATIONS.put("resorts world", new double[]{14.5207, 121.0194});
+        KNOWN_LOCATIONS.put("malolos", new double[]{14.8527, 120.8160});
+        KNOWN_LOCATIONS.put("balagtas", new double[]{14.8142, 120.9064});
+        KNOWN_LOCATIONS.put("pandi", new double[]{14.8690, 120.9708});
+        KNOWN_LOCATIONS.put("santa maria", new double[]{14.8189, 120.9592});
+        KNOWN_LOCATIONS.put("cainta", new double[]{14.5723, 121.1189});
+    }
+
     private final View root;
     private final RoutePreviewState preview;
     private final Runnable onSavedChanged;
     private final TabLayout tabs;
     private final MaterialButtonToggleGroup days;
     private final MaterialButtonToggleGroup direction;
+    private final MapView mapView;
+    private final OsrmRouteHelper osrmRouteHelper;
     private RouteItem route;
 
     public SelectedRouteSection(View root, RoutePreviewState preview, Runnable onBack,
@@ -31,6 +82,18 @@ public class SelectedRouteSection {
         this.root = root;
         this.preview = preview;
         this.onSavedChanged = onSavedChanged;
+        this.osrmRouteHelper = new OsrmRouteHelper();
+
+        Context context = root.getContext();
+        Configuration.getInstance().setUserAgentValue(context.getPackageName());
+        Configuration.getInstance().load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE));
+
+        mapView = root.findViewById(R.id.mapViewRoute);
+        if (mapView != null) {
+            mapView.setTileSource(TileSourceFactory.MAPNIK);
+            mapView.setMultiTouchControls(true);
+        }
+
         root.findViewById(R.id.btnBackToRouteListMap).setOnClickListener(v -> onBack.run());
         tabs = root.findViewById(R.id.routeDetailTabs);
         days = root.findViewById(R.id.routeDayToggle);
@@ -44,7 +107,7 @@ public class SelectedRouteSection {
         direction.addOnButtonCheckedListener((group, id, checked) -> { if (checked) bindSchedule(); });
         root.findViewById(R.id.btnSaveSelectedRoute).setOnClickListener(v -> {
             if (route == null) return;
-            preview.toggle(route);
+            preview.toggle(route, root.getContext());
             refreshSaveButton();
             onSavedChanged.run();
             Snackbar.make(root, preview.isSaved(route) ? R.string.route_saved_feedback
@@ -70,8 +133,94 @@ public class SelectedRouteSection {
         showPanel(panel);
         bindSchedule();
         refreshSaveButton();
+        bindMapRoute(endpoints);
         NestedScrollView scroll = root.findViewById(R.id.routeDetailScroll);
         scroll.post(() -> scroll.scrollTo(0, state == null ? 0 : state.getInt("scroll")));
+    }
+
+    private void bindMapRoute(String[] endpoints) {
+        if (mapView == null) return;
+        mapView.getOverlays().clear();
+
+        double[] startCoords = resolveCoordinates(endpoints[0], 14.5105, 120.9912); // Default: PITX
+        double[] endCoords = resolveCoordinates(endpoints[1], 14.5504, 121.0282);   // Default: One Ayala
+
+        osrmRouteHelper.fetchRouteAsync(startCoords[0], startCoords[1], endCoords[0], endCoords[1],
+                new OsrmRouteHelper.RouteCallback() {
+                    @Override
+                    public void onRouteFetched(List<GeoPoint> geoPoints, double distanceMeters, double durationSeconds) {
+                        if (geoPoints == null || geoPoints.isEmpty()) {
+                            renderFallbackMarkers(endpoints, startCoords, endCoords);
+                            return;
+                        }
+
+                        Polyline line = new Polyline();
+                        line.setPoints(geoPoints);
+                        line.getOutlinePaint().setColor(Color.parseColor("#1B6B93"));
+                        line.getOutlinePaint().setStrokeWidth(12f);
+
+                        Marker startMarker = new Marker(mapView);
+                        startMarker.setPosition(geoPoints.get(0));
+                        startMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+                        startMarker.setTitle("Origin: " + endpoints[0]);
+
+                        Marker endMarker = new Marker(mapView);
+                        endMarker.setPosition(geoPoints.get(geoPoints.size() - 1));
+                        endMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+                        endMarker.setTitle("Destination: " + endpoints[1]);
+
+                        mapView.getOverlays().add(line);
+                        mapView.getOverlays().add(startMarker);
+                        mapView.getOverlays().add(endMarker);
+
+                        BoundingBox box = BoundingBox.fromGeoPoints(geoPoints);
+                        mapView.post(() -> {
+                            mapView.zoomToBoundingBox(box, true, 80);
+                            mapView.invalidate();
+                        });
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        renderFallbackMarkers(endpoints, startCoords, endCoords);
+                    }
+                });
+    }
+
+    private void renderFallbackMarkers(String[] endpoints, double[] startCoords, double[] endCoords) {
+        GeoPoint startPt = new GeoPoint(startCoords[0], startCoords[1]);
+        GeoPoint endPt = new GeoPoint(endCoords[0], endCoords[1]);
+
+        Marker startMarker = new Marker(mapView);
+        startMarker.setPosition(startPt);
+        startMarker.setTitle("Origin: " + endpoints[0]);
+
+        Marker endMarker = new Marker(mapView);
+        endMarker.setPosition(endPt);
+        endMarker.setTitle("Destination: " + endpoints[1]);
+
+        mapView.getOverlays().add(startMarker);
+        mapView.getOverlays().add(endMarker);
+
+        List<GeoPoint> points = new ArrayList<>();
+        points.add(startPt);
+        points.add(endPt);
+
+        mapView.post(() -> {
+            mapView.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, 80);
+            mapView.invalidate();
+        });
+    }
+
+    private static double[] resolveCoordinates(String name, double defaultLat, double defaultLon) {
+        if (name == null) return new double[]{defaultLat, defaultLon};
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (Map.Entry<String, double[]> entry : KNOWN_LOCATIONS.entrySet()) {
+            if (lower.contains(entry.getKey())) {
+                return entry.getValue();
+            }
+        }
+        return new double[]{defaultLat, defaultLon};
     }
 
     public Bundle saveState() {

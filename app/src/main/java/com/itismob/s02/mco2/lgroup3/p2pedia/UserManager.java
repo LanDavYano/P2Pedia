@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.util.Log;
 import android.util.Patterns;
 
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -35,6 +36,10 @@ public class UserManager {
 
     public interface BooleanCallback {
         void onResult(boolean value);
+    }
+
+    public interface RoutesCallback {
+        void onResult(List<RouteItem> routes);
     }
 
     private static final String PREFS_SESSION = "p2pedia_session";
@@ -179,6 +184,31 @@ public class UserManager {
             } catch (RuntimeException ignored) {
                 // the switch shows the saved value again on the next refresh
             }
+        });
+    }
+
+    /* -------------------------------- Saved Routes -------------------------------- */
+
+    public void getSavedRoutes(String username, RoutesCallback callback) {
+        executor.execute(() -> {
+            List<RouteItem> routes = database.getSavedRoutes(username);
+            mainHandler.post(() -> callback.onResult(routes));
+        });
+    }
+
+    public void saveRoute(String username, RouteItem route) {
+        executor.execute(() -> {
+            try {
+                database.saveRoute(username, route);
+            } catch (RuntimeException ignored) {}
+        });
+    }
+
+    public void removeSavedRoute(String username, String routeName) {
+        executor.execute(() -> {
+            try {
+                database.removeSavedRoute(username, routeName);
+            } catch (RuntimeException ignored) {}
         });
     }
 

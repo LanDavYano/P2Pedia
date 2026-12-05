@@ -52,8 +52,7 @@ public final class DirectoryDatabase extends SQLiteOpenHelper {
                 {"terminal_one_ayala", "One Ayala"},
                 {"terminal_trinoma", "TriNoma"},
                 {"terminal_araneta_cubao", "Araneta City Bus Port (Cubao)"},
-                {"terminal_sm_north", "SM North EDSA Bus Terminal"},
-                {"terminal_valenzuela_gateway", "Valenzuela Gateway Complex"}
+                {"terminal_sm_north", "SM North EDSA Bus Terminal"}
         };
         for (String[] row : terminals) {
             db.insertOrThrow("terminals", null, terminalValues(new Terminal(row[0], row[1], null, null, null)));
@@ -62,8 +61,12 @@ public final class DirectoryDatabase extends SQLiteOpenHelper {
                 {"agency_rrcg", "RRCG Transport"},
                 {"agency_ube", "UBE Express"},
                 {"agency_genesis", "Genesis Transport Service Inc."},
-                {"agency_froelich", "Froelich Tours"},
-                {"agency_precious_grace", "Precious Grace Transport"}
+                {"agency_precious_grace", "Precious Grace Transport"},
+                {"agency_metroexpress", "MetroExpress Connect"},
+                {"agency_san_agustin", "San Agustin Transport"},
+                {"agency_tas_trans", "TAS Trans"},
+                {"agency_jac_liner", "Jac Liner"},
+                {"agency_dltbco", "DLTBCo"}
         };
         for (String[] row : agencies) {
             db.insertOrThrow("agencies", null, agencyValues(new Agency(row[0], row[1], null, null)));

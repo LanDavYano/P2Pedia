@@ -60,9 +60,6 @@ public final class GeocodingHelper {
 
         SEEDED_COORDS.put("terminal_sm_north", new double[]{14.6565, 121.0305});
         SEEDED_ADDRESSES.put("terminal_sm_north", "North Ave cor. EDSA, Quezon City, Metro Manila");
-
-        SEEDED_COORDS.put("terminal_valenzuela_gateway", new double[]{14.7006, 120.9936});
-        SEEDED_ADDRESSES.put("terminal_valenzuela_gateway", "Paso de Blas Rd, Valenzuela, Metro Manila");
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();

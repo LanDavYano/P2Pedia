@@ -7,6 +7,8 @@ import android.database.sqlite.SQLiteConstraintException;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import androidx.annotation.WorkerThread;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -21,8 +23,8 @@ import java.util.Locale;
 public final class UserDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "p2pedia_users.db";
     // 1 = users (SCRUM-10). 2 = + sessions and password_resets (SCRUM-11). 3 = + users.google_uid (Google login)
-    // 4 = + users.has_password (Google sign-ups start without a password they know)
-    private static final int DATABASE_VERSION = 4;
+    // 4 = + users.has_password (Google sign-ups start without a password they know). 5 = + saved_routes (per-account bookmarks)
+    private static final int DATABASE_VERSION = 5;
     private static volatile UserDatabase instance;
 
     // How long things stay valid
@@ -74,11 +76,26 @@ public final class UserDatabase extends SQLiteOpenHelper {
                 + "has_password INTEGER NOT NULL DEFAULT 1 CHECK(has_password IN (0, 1)))"); // 0 = Google sign-up, no password yet
         createSessionAndResetTables(db);
         createGoogleIndex(db);
+        createSavedRoutesTable(db);
     }
 
     // Version 3: at most one P2Pedia account per Google account (NULLs are allowed many times)
     private static void createGoogleIndex(SQLiteDatabase db) {
         db.execSQL("CREATE UNIQUE INDEX user_google_index ON users(google_uid)");
+    }
+
+    // Version 5 table: saved routes per user
+    private static void createSavedRoutesTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE saved_routes ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                + "username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, "
+                + "route_name TEXT NOT NULL, "
+                + "route_cost TEXT, "
+                + "eta TEXT, "
+                + "next_trip TEXT, "
+                + "operator TEXT, "
+                + "UNIQUE(username, route_name))");
+        db.execSQL("CREATE INDEX saved_route_user_index ON saved_routes(username)");
     }
 
     // Version 2 tables. Also run by onUpgrade for phones that already have the version 1 file.
@@ -114,7 +131,10 @@ public final class UserDatabase extends SQLiteOpenHelper {
             // 3 -> 4: existing accounts keep their password (Google sign-ups from v3 can use Forgot password)
             db.execSQL("ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1 CHECK(has_password IN (0, 1))");
         }
-        if (newVersion > 4) {
+        if (oldVersion < 5) {
+            createSavedRoutesTable(db);   // 4 -> 5: saved routes per user
+        }
+        if (newVersion > 5) {
             // Fail safely instead of dropping tables and losing registered accounts.
             throw new IllegalStateException("Missing user database migration from " + oldVersion + " to " + newVersion);
         }
@@ -532,5 +552,48 @@ public final class UserDatabase extends SQLiteOpenHelper {
 
     private static boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    /* -------------------------------- Saved Routes -------------------------------- */
+
+    @WorkerThread public List<RouteItem> getSavedRoutes(String username) {
+        List<RouteItem> list = new ArrayList<>();
+        if (isBlank(username)) return list;
+        String normalized = normalizeUsername(username);
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor cursor = db.query("saved_routes",
+                new String[]{"route_name", "route_cost", "eta", "next_trip", "operator"},
+                "username = ?", new String[]{normalized}, null, null, "id ASC")) {
+            while (cursor.moveToNext()) {
+                list.add(new RouteItem(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2),
+                        cursor.getString(3),
+                        cursor.getString(4)
+                ));
+            }
+        }
+        return list;
+    }
+
+    @WorkerThread public void saveRoute(String username, RouteItem route) {
+        if (isBlank(username) || route == null) return;
+        String normalized = normalizeUsername(username);
+        ContentValues values = new ContentValues();
+        values.put("username", normalized);
+        values.put("route_name", route.getRouteName());
+        values.put("route_cost", route.getRouteCost());
+        values.put("eta", route.getEta());
+        values.put("next_trip", route.getNextTrip());
+        values.put("operator", route.getOperator());
+        getWritableDatabase().insertWithOnConflict("saved_routes", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    @WorkerThread public void removeSavedRoute(String username, String routeName) {
+        if (isBlank(username) || isBlank(routeName)) return;
+        String normalized = normalizeUsername(username);
+        getWritableDatabase().delete("saved_routes", "username = ? AND route_name = ?",
+                new String[]{normalized, routeName});
     }
 }

@@ -48,9 +48,7 @@ public final class RouteSearchHelper {
                 new Terminal("terminal_sm_north", "SM North EDSA Bus Terminal",
                         "North Ave cor. EDSA, Quezon City, Metro Manila", 14.6565, 121.0305),
                 new Terminal("terminal_trinoma", "TriNoma",
-                        "EDSA cor. North Ave, Quezon City, Metro Manila", 14.6531, 121.0333),
-                new Terminal("terminal_valenzuela_gateway", "Valenzuela Gateway Complex",
-                        "Paso de Blas Rd, Valenzuela, Metro Manila", 14.7006, 120.9936)
+                        "EDSA cor. North Ave, Quezon City, Metro Manila", 14.6531, 121.0333)
         );
     }
 
@@ -231,12 +229,12 @@ public final class RouteSearchHelper {
         String idPair = origin.getId() + "->" + destination.getId();
         if (idPair.contains("pitx") && idPair.contains("one_ayala")) {
             return new RouteItem(routeTitle, "₱90 (₱72 Student/PWD)", "ETA: 25-35 minutes", "Next trip: 5:45 PM", "RRCG Transport");
-        } else if (idPair.contains("trinoma") || idPair.contains("sm_north")) {
-            return new RouteItem(routeTitle, "₱110 (₱88 Student/PWD)", "ETA: 40-55 minutes", "Next trip: 6:00 PM", "Froelich Tours");
-        } else if (idPair.contains("valenzuela_gateway")) {
-            return new RouteItem(routeTitle, "₱95 (₱76 Student/PWD)", "ETA: 35-50 minutes", "Next trip: 5:30 PM", "Precious Grace Transport");
+        } else if (idPair.contains("sm_north")) {
+            return new RouteItem(routeTitle, "₱110 (₱88 Student/PWD)", "ETA: 45-60 minutes", "Next trip: 5:30 PM", "Precious Grace Transport");
         } else if (idPair.contains("araneta_cubao")) {
-            return new RouteItem(routeTitle, "₱100 (₱80 Student/PWD)", "ETA: 30-45 minutes", "Next trip: 5:50 PM", "RRCG Transport");
+            return new RouteItem(routeTitle, "₱150 (₱120 Student/PWD)", "ETA: 45-60 minutes", "Next trip: 5:30 PM", "UBE Express");
+        } else if (idPair.contains("trinoma")) {
+            return new RouteItem(routeTitle, "₱110 (₱88 Student/PWD)", "ETA: 40-55 minutes", "Next trip: 6:00 PM", "Genesis Transport Service Inc.");
         }
 
         return new RouteItem(routeTitle, "₱100 (₱80 Student/PWD)", "ETA: 35-45 minutes", "Next trip: 6:00 PM", "UBE Express");
